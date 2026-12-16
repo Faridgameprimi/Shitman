@@ -1,4 +1,4 @@
-// keybind.js - PC Keyboard Controls & Mouse Head/Skill Aiming
+// keybind.js - PC Keyboard Controls & Smooth Mouse Head/Skill Aiming
 const PCKeybinds = (() => {
   const keys = {};
   let mouseScreenX = 640;
@@ -76,12 +76,16 @@ const PCKeybinds = (() => {
     player.moveInputY = dirY;
     player.setBlock(blocking);
 
-    // PC Mouse Head Aiming: rotates head & skill trajectory directly toward cursor
+    // PC Mouse Head Aiming with deadzone around head center so cursor near head never snaps
     const worldPos = FightCamera.screenToWorld(mouseScreenX, mouseScreenY, canvas.width, canvas.height);
     const headOriginY = player.y - 110;
-    player.aimAngle = Math.atan2(worldPos.y - headOriginY, worldPos.x - player.x);
-    if (Math.abs(moveX) === 0) {
-      player.facing = Math.cos(player.aimAngle) >= 0 ? 1 : -1;
+    const dx = worldPos.x - player.x;
+    const dy = worldPos.y - headOriginY;
+    if (Math.hypot(dx, dy) > 18) {
+      player.aimAngle = Math.atan2(dy, dx);
+      if (Math.abs(moveX) === 0 && Math.abs(dx) > 14 && player.stunTimer <= 0) {
+        player.facing = dx >= 0 ? 1 : -1;
+      }
     }
   }
 

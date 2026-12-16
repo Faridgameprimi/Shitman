@@ -3,6 +3,7 @@ const FightBot = (() => {
   let decisionTimer = 0;
   let desiredMoveX = 0;
   let wantBlock = false;
+  let currentAimJitter = 0;
   let trainingBehavior = "idle"; // 'idle', 'block', 'dodge', 'spar'
 
   const DIFFICULTY_PARAMS = {
@@ -16,6 +17,7 @@ const FightBot = (() => {
     decisionTimer = 0;
     desiredMoveX = 0;
     wantBlock = false;
+    currentAimJitter = 0;
   }
 
   function setTrainingBehavior(mode) {
@@ -34,7 +36,9 @@ const FightBot = (() => {
       }
       if (trainingBehavior === "block") {
         bot.moveInputX = 0;
-        bot.facing = player.x >= bot.x ? 1 : -1;
+        if (Math.abs(player.x - bot.x) > 14) {
+          bot.facing = player.x >= bot.x ? 1 : -1;
+        }
         bot.setBlock(true);
         return;
       }
@@ -58,9 +62,10 @@ const FightBot = (() => {
     const dist = Math.abs(dx);
     const dirToPlayer = dx >= 0 ? 1 : -1;
 
-    // Aim head toward player
-    const jitter = (1 - params.accuracy) * (Math.random() - 0.5) * 0.45;
-    bot.aimAngle = Math.atan2(dy, dx) + jitter;
+    // Smooth head aim toward player (jitter only updates on decision ticks so head never twitches at 120 FPS)
+    if (Math.hypot(dx, dy) > 14) {
+      bot.aimAngle = Math.atan2(dy, dx) + currentAimJitter;
+    }
 
     // React to incoming projectiles
     const incomingProj = projectiles.find(
@@ -80,6 +85,7 @@ const FightBot = (() => {
     if (decisionTimer <= 0) {
       decisionTimer = params.reaction;
       wantBlock = false;
+      currentAimJitter = (1 - params.accuracy) * (Math.random() - 0.5) * 0.36;
 
       // Trigger Awakening when ready
       if (bot.awakeningGauge >= 100) {
@@ -94,16 +100,18 @@ const FightBot = (() => {
       // Close range combat
       if (dist < 105) {
         desiredMoveX = 0;
-        bot.facing = dirToPlayer;
+        if (dist > 14) {
+          bot.facing = dirToPlayer;
+        }
 
         if (player.attackState && Math.random() < params.blockChance) {
           wantBlock = true;
         } else if (Math.random() < params.comboChance) {
           const r = Math.random();
           if (r < 0.28) {
-            bot.triggerPunch(Math.random() < 0.4 ? -1 : 0); // Uppercut or Straight
+            bot.triggerPunch(Math.random() < 0.4 ? -1 : 0);
           } else if (r < 0.56) {
-            bot.triggerKick(Math.random() < 0.45 ? 1 : -1); // Low sweep or High kick
+            bot.triggerKick(Math.random() < 0.45 ? 1 : -1);
           } else {
             const meleeSlots = ["basic", "s2", "s3", "s4"].filter((s) => bot.cooldowns[s] <= 0);
             if (meleeSlots.length > 0) {

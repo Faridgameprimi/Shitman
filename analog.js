@@ -158,7 +158,6 @@ const MobileAnalog = (() => {
     }
 
     // Only apply touch inputs when touch controls are actively used or on mobile viewport
-    // (Prevents touchscreen laptops from overriding WASD & Shift keyboard controls!)
     if (touchUsedRecently || isSmallTouchScreen) {
       if (moveVec.active || isSmallTouchScreen) {
         player.moveInputX = moveVec.x;
@@ -171,12 +170,14 @@ const MobileAnalog = (() => {
       }
 
       if (!settings.mobileDualAnalog) {
-        // MODE 1: Mobile Auto-Aim (Head automatically locks onto enemy!)
+        // MODE 1: Mobile Auto-Aim with horizontal deadzone so crossover jumps turn head smoothly
         if (opponent && (isSmallTouchScreen || moveVec.active)) {
           const dx = opponent.x - player.x;
           const dy = (opponent.y - 95) - (player.y - 110);
-          player.aimAngle = Math.atan2(dy, dx);
-          if (Math.abs(moveVec.x) < 0.1) {
+          if (Math.hypot(dx, dy) > 12) {
+            player.aimAngle = Math.atan2(dy, dx);
+          }
+          if (Math.abs(moveVec.x) < 0.1 && Math.abs(dx) > 14 && player.stunTimer <= 0) {
             player.facing = dx >= 0 ? 1 : -1;
           }
         }
@@ -184,7 +185,9 @@ const MobileAnalog = (() => {
         // MODE 2: Dual Analog Manual Head & Skill Aim
         if (aimVec.active) {
           player.aimAngle = Math.atan2(aimVec.y, aimVec.x);
-          player.facing = aimVec.x >= 0 ? 1 : -1;
+          if (Math.abs(aimVec.x) > 0.15 && player.stunTimer <= 0) {
+            player.facing = aimVec.x >= 0 ? 1 : -1;
+          }
         }
       }
     }
