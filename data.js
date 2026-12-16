@@ -1,4 +1,4 @@
-// data.js - Player Accounts, Economy, Unlocks, Cosmetics & Settings Persistence
+// data.js - Player Accounts, Economy, Unlocks, Cosmetics, Custom Controls & Settings Persistence
 const GameData = (() => {
   const STORAGE_KEY = "ab_stickman_fight_accounts_v1";
   const SESSION_KEY = "ab_stickman_fight_session_v1";
@@ -11,7 +11,18 @@ const GameData = (() => {
     selectedStage: "desktop_arena",
     selectedCharacter: "tsc",
     enemyCharacter: "tco",
-    botDifficulty: "normal"
+    botDifficulty: "normal",
+    // Control & Skill Size Settings (60% - 150%)
+    controlSize: 100,
+    skillSize: 100,
+    controlOpacity: 92,
+    showFpsCounter: true,
+    // Developer Physics & Debug Settings
+    gravityScale: 1.0,
+    gameSpeed: 1.0,
+    awakenRate: 1.0,
+    devGodMode: false,
+    hitboxDebug: false
   };
 
   function getAccounts() {
@@ -40,7 +51,27 @@ const GameData = (() => {
     const current = getSettings();
     const updated = { ...current, ...partial };
     localStorage.setItem(SETTINGS_KEY, JSON.stringify(updated));
+    applyControlVisualSettings(updated);
     return updated;
+  }
+
+  function resetSettings() {
+    const fresh = { ...DEFAULT_SETTINGS };
+    localStorage.setItem(SETTINGS_KEY, JSON.stringify(fresh));
+    applyControlVisualSettings(fresh);
+    return fresh;
+  }
+
+  function applyControlVisualSettings(settingsObj) {
+    const s = settingsObj || getSettings();
+    const root = document.documentElement;
+    const ctrlScale = Math.max(0.6, Math.min(1.5, (Number(s.controlSize) || 100) / 100));
+    const skScale = Math.max(0.6, Math.min(1.5, (Number(s.skillSize) || 100) / 100));
+    const opacity = Math.max(0.35, Math.min(1.0, (Number(s.controlOpacity) || 92) / 100));
+
+    root.style.setProperty("--control-scale", ctrlScale.toFixed(3));
+    root.style.setProperty("--skill-scale", skScale.toFixed(3));
+    root.style.setProperty("--control-opacity", opacity.toFixed(2));
   }
 
   function getCurrentUsername() {
@@ -188,6 +219,34 @@ const GameData = (() => {
     return Object.values(getAccounts());
   }
 
+  function adminCreateAccount(username, password, money = 1000, level = 1) {
+    const cleanUser = (username || "").trim();
+    const cleanPass = (password || "").trim();
+    if (cleanUser.length < 3 || cleanPass.length < 4) {
+      return { ok: false, message: "Username min 3 huruf & password min 4 huruf!" };
+    }
+    const accounts = getAccounts();
+    const key = cleanUser.toLowerCase();
+    if (accounts[key]) {
+      return { ok: false, message: "Username sudah ada!" };
+    }
+    accounts[key] = {
+      username: cleanUser,
+      password: cleanPass,
+      money: Math.max(0, Number(money) || 0),
+      level: Math.max(1, Number(level) || 1),
+      xp: 0,
+      unlockedCharacters: ["tsc", "red", "blue"],
+      ownedCosmetics: ["none"],
+      equippedCosmetic: "none",
+      wins: 0,
+      losses: 0,
+      createdAt: new Date().toISOString()
+    };
+    saveAccounts(accounts);
+    return { ok: true, message: "Akun player baru berhasil dibuat!" };
+  }
+
   function adminUpdateAccount(username, patch) {
     const accounts = getAccounts();
     const key = username.toLowerCase();
@@ -208,8 +267,11 @@ const GameData = (() => {
   }
 
   return {
+    DEFAULT_SETTINGS,
     getSettings,
     saveSettings,
+    resetSettings,
+    applyControlVisualSettings,
     getCurrentUser,
     register,
     login,
@@ -218,6 +280,7 @@ const GameData = (() => {
     unlockCharacter,
     buyOrEquipCosmetic,
     adminGetAllAccounts,
+    adminCreateAccount,
     adminUpdateAccount,
     adminDeleteAccount
   };

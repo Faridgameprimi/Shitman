@@ -1,4 +1,4 @@
-// sound.js - Sound Effects & Fight Soundtrack Engine (WAV + WebAudio Fallback)
+// sound.js - Zero-Latency Pooled Sound Effects & Fight Soundtrack Engine (WAV + WebAudio Fallback)
 const SoundFX = (() => {
   const files = {
     punch: "sound/punch.wav",
@@ -9,6 +9,19 @@ const SoundFX = (() => {
     awaken: "sound/awaken.wav",
     soundtrack: "sound/soundtrack.wav"
   };
+
+  // Pre-warm audio pool for smooth 120 FPS playback with zero hitches
+  const audioPool = {};
+  Object.entries(files).forEach(([key, src]) => {
+    if (key === "soundtrack") return;
+    audioPool[key] = [];
+    for (let i = 0; i < 4; i++) {
+      const a = new Audio(src);
+      a.preload = "auto";
+      audioPool[key].push(a);
+    }
+  });
+  const poolIndex = {};
 
   let bgmAudio = null;
   let audioCtx = null;
@@ -80,10 +93,13 @@ const SoundFX = (() => {
     if (!settings.soundEnabled) return;
     ensureCtx();
 
-    const src = files[type];
-    if (src) {
+    const pool = audioPool[type];
+    if (pool && pool.length > 0) {
       try {
-        const audio = new Audio(src);
+        const idx = (poolIndex[type] || 0) % pool.length;
+        poolIndex[type] = idx + 1;
+        const audio = pool[idx];
+        audio.currentTime = 0;
         audio.volume = type === "slam" ? 0.8 : 0.65;
         audio.play().catch(() => synthFallback(type));
         return;

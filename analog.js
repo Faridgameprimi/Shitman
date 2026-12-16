@@ -1,9 +1,9 @@
-// analog.js - Separate Mobile Touch Controls:
-// Supports Mode 1 (Auto-Aim + 1 Movement Analog) AND Mode 2 (2 Analogs: Move + Manual Head/Skill Aim) + Touch Screen Aiming
+// analog.js - Separate Mobile Touch Controls with Dynamic Control Size & Dual/Single Analog Modes
 const MobileAnalog = (() => {
-  let moveVec = { x: 0, y: 0 };
+  let moveVec = { x: 0, y: 0, active: false };
   let aimVec = { x: 1, y: 0, active: false };
   let isBlocking = false;
+  let touchUsedRecently = false;
   let callbacks = null;
 
   function setupJoystick(zoneId, knobId, onChange) {
@@ -12,12 +12,18 @@ const MobileAnalog = (() => {
     if (!zone || !knob) return;
 
     let activeTouchId = null;
-    const maxRadius = 42;
+
+    function getMaxRadius() {
+      const s = GameData.getSettings();
+      const scale = Math.max(0.6, Math.min(1.5, (Number(s.controlSize) || 100) / 100));
+      return 42 * scale;
+    }
 
     function updateFromClient(clientX, clientY) {
       const rect = zone.getBoundingClientRect();
       const cx = rect.left + rect.width * 0.5;
       const cy = rect.top + rect.height * 0.5;
+      const maxRadius = getMaxRadius();
       let dx = clientX - cx;
       let dy = clientY - cy;
       const dist = Math.hypot(dx, dy);
@@ -37,6 +43,7 @@ const MobileAnalog = (() => {
 
     zone.addEventListener("touchstart", (e) => {
       e.preventDefault();
+      touchUsedRecently = true;
       const t = e.changedTouches[0];
       activeTouchId = t.identifier;
       updateFromClient(t.clientX, t.clientY);
@@ -67,9 +74,10 @@ const MobileAnalog = (() => {
     callbacks = actionCallbacks;
 
     // Left Analog: Movement & Directional Punch/Kick
-    setupJoystick("moveAnalogZone", "moveAnalogKnob", (nx, ny) => {
+    setupJoystick("moveAnalogZone", "moveAnalogKnob", (nx, ny, active) => {
       moveVec.x = Math.abs(nx) > 0.18 ? nx : 0;
       moveVec.y = Math.abs(ny) > 0.25 ? ny : 0;
+      moveVec.active = active;
     });
 
     // Right Analog: Head & Skill Aiming (visible when 2-Analog Mode is enabled)
@@ -85,6 +93,7 @@ const MobileAnalog = (() => {
 
     // Direct touch drag on canvas to aim head toward touched target
     canvas.addEventListener("touchstart", (e) => {
+      touchUsedRecently = true;
       const settings = GameData.getSettings();
       if (!settings.mobileDualAnalog) return;
       const t = e.touches[0];
@@ -109,6 +118,7 @@ const MobileAnalog = (() => {
       if (!el) return;
       el.addEventListener("touchstart", (e) => {
         e.preventDefault();
+        touchUsedRecently = true;
         fn();
       }, { passive: false });
       el.addEventListener("click", (e) => {
@@ -129,7 +139,7 @@ const MobileAnalog = (() => {
 
     const blockBtn = document.getElementById("mBtnBlock");
     if (blockBtn) {
-      blockBtn.addEventListener("touchstart", (e) => { e.preventDefault(); isBlocking = true; }, { passive: false });
+      blockBtn.addEventListener("touchstart", (e) => { e.preventDefault(); touchUsedRecently = true; isBlocking = true; }, { passive: false });
       blockBtn.addEventListener("touchend", () => { isBlocking = false; });
       blockBtn.addEventListener("mousedown", () => { isBlocking = true; });
       blockBtn.addEventListener("mouseup", () => { isBlocking = false; });
@@ -139,7 +149,7 @@ const MobileAnalog = (() => {
   function update(player, opponent) {
     if (!player) return;
     const settings = GameData.getSettings();
-    const isTouchDevice = ("ontouchstart" in window) || navigator.maxTouchPoints > 0 || window.innerWidth <= 960;
+    const isSmallTouchScreen = window.innerWidth <= 960;
 
     // Show/hide Right Aim Analog based on Dual Analog Setting
     const aimZone = document.getElementById("aimAnalogZone");
@@ -147,15 +157,22 @@ const MobileAnalog = (() => {
       aimZone.style.display = settings.mobileDualAnalog ? "flex" : "none";
     }
 
-    if (isTouchDevice) {
-      player.moveInputX = moveVec.x;
-      player.moveInputY = moveVec.y;
-      if (isBlocking) player.setBlock(true);
-      else if (player.isBlocking && !isBlocking) player.setBlock(false);
+    // Only apply touch inputs when touch controls are actively used or on mobile viewport
+    // (Prevents touchscreen laptops from overriding WASD & Shift keyboard controls!)
+    if (touchUsedRecently || isSmallTouchScreen) {
+      if (moveVec.active || isSmallTouchScreen) {
+        player.moveInputX = moveVec.x;
+        player.moveInputY = moveVec.y;
+      }
+      if (isBlocking) {
+        player.setBlock(true);
+      } else if (isSmallTouchScreen && player.isBlocking) {
+        player.setBlock(false);
+      }
 
       if (!settings.mobileDualAnalog) {
         // MODE 1: Mobile Auto-Aim (Head automatically locks onto enemy!)
-        if (opponent) {
+        if (opponent && (isSmallTouchScreen || moveVec.active)) {
           const dx = opponent.x - player.x;
           const dy = (opponent.y - 95) - (player.y - 110);
           player.aimAngle = Math.atan2(dy, dx);

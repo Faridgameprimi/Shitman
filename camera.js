@@ -1,8 +1,9 @@
-// camera.js - Dynamic 2D Fighting Camera (Zooms In/Out with Fighter Distance + Screen Shake)
+// camera.js - Silky 120 FPS Dynamic 2D Fighting Camera (Smooth Exponential Zoom + Screen Shake)
 const FightCamera = (() => {
   let x = 800;
   let y = 420;
   let zoom = 1.0;
+  let impactZoomPulse = 0;
   let shakeTime = 0;
   let shakeMagnitude = 0;
 
@@ -10,6 +11,7 @@ const FightCamera = (() => {
     x = worldWidth * 0.5;
     y = groundY - 145;
     zoom = 1.0;
+    impactZoomPulse = 0;
     shakeTime = 0;
     shakeMagnitude = 0;
   }
@@ -17,6 +19,9 @@ const FightCamera = (() => {
   function addShake(magnitude = 8, duration = 0.22) {
     shakeMagnitude = Math.max(shakeMagnitude, magnitude);
     shakeTime = Math.max(shakeTime, duration);
+    if (magnitude >= 9) {
+      impactZoomPulse = Math.min(0.045, impactZoomPulse + 0.024);
+    }
   }
 
   function update(dt, p1, p2, viewWidth, viewHeight, worldWidth, groundY) {
@@ -24,20 +29,25 @@ const FightCamera = (() => {
     const midY = Math.min(p1.y, p2.y) - 95;
     const dist = Math.abs(p1.x - p2.x);
 
-    // Zoom in when fighters are close, zoom out smoothly when fighters move apart
+    // Zoom in smoothly when fighters are close, zoom out smoothly when fighters move apart
     const minZoom = 0.78;
     const maxZoom = 1.24;
     const t = Math.min(1, Math.max(0, (dist - 160) / 820));
     const targetZoom = maxZoom - t * (maxZoom - minZoom);
 
-    zoom += (targetZoom - zoom) * Math.min(1, dt * 5.5);
+    // Frame-rate independent exponential smoothing for 120 FPS silkiness
+    const zoomAlpha = 1 - Math.exp(-6.5 * dt);
+    zoom += (targetZoom - zoom) * zoomAlpha;
+    impactZoomPulse *= Math.exp(-14 * dt);
 
-    const halfViewW = (viewWidth * 0.5) / zoom;
+    const effZoom = zoom + impactZoomPulse;
+    const halfViewW = (viewWidth * 0.5) / effZoom;
     const clampedX = Math.max(halfViewW, Math.min(worldWidth - halfViewW, midX));
     const targetY = Math.min(groundY - 115, Math.max(260, midY));
 
-    x += (clampedX - x) * Math.min(1, dt * 7.0);
-    y += (targetY - y) * Math.min(1, dt * 6.0);
+    const posAlpha = 1 - Math.exp(-8.5 * dt);
+    x += (clampedX - x) * posAlpha;
+    y += (targetY - y) * posAlpha;
 
     if (shakeTime > 0) {
       shakeTime = Math.max(0, shakeTime - dt);
@@ -48,15 +58,17 @@ const FightCamera = (() => {
   function applyTransform(ctx, viewWidth, viewHeight) {
     const sx = shakeTime > 0 ? (Math.random() - 0.5) * 2 * shakeMagnitude : 0;
     const sy = shakeTime > 0 ? (Math.random() - 0.5) * 2 * shakeMagnitude : 0;
+    const effZoom = zoom + impactZoomPulse;
 
     ctx.translate(viewWidth * 0.5 + sx, viewHeight * 0.58 + sy);
-    ctx.scale(zoom, zoom);
+    ctx.scale(effZoom, effZoom);
     ctx.translate(-x, -y);
   }
 
   function screenToWorld(screenX, screenY, viewWidth, viewHeight) {
-    const wx = (screenX - viewWidth * 0.5) / zoom + x;
-    const wy = (screenY - viewHeight * 0.58) / zoom + y;
+    const effZoom = zoom + impactZoomPulse;
+    const wx = (screenX - viewWidth * 0.5) / effZoom + x;
+    const wy = (screenY - viewHeight * 0.58) / effZoom + y;
     return { x: wx, y: wy };
   }
 
@@ -66,6 +78,6 @@ const FightCamera = (() => {
     update,
     applyTransform,
     screenToWorld,
-    getState: () => ({ x, y, zoom })
+    getState: () => ({ x, y, zoom: zoom + impactZoomPulse })
   };
 })();

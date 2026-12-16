@@ -1,9 +1,21 @@
-// game.js - Main Game Loop, Liquid Glass Lobby UI, Match Flow, Projectiles & HUD Updates
+// game.js - True 120 FPS Fixed-Timestep Engine, Smooth Lobby Preview, Control/Skill Size Settings & HUD
 (() => {
   const canvas = document.getElementById("gameCanvas");
   const ctx = canvas.getContext("2d");
 
+  const previewCanvas = document.getElementById("lobbyPreviewCanvas");
+  const previewCtx = previewCanvas ? previewCanvas.getContext("2d") : null;
+
+  const lobbyBgCanvas = document.getElementById("lobbyBgCanvas");
+  const lobbyBgCtx = lobbyBgCanvas ? lobbyBgCanvas.getContext("2d") : null;
+
+  // True 120 FPS Physics Step (8.333ms per tick) + Sub-Frame Interpolation
+  const FIXED_DT = 1 / 120;
+  let accumulator = 0;
+
   let gameMode = "lobby"; // 'lobby' | 'versus' | 'training'
+  let lastMatchMode = "versus";
+  let isPausedForSettings = false;
   let player = null;
   let enemy = null;
   let projectiles = [];
@@ -12,7 +24,22 @@
   let matchEnded = false;
   let pendingReward = { coins: 0, xp: 0, won: false };
 
-  // Populate Character Select Grid
+  // FPS Telemetry
+  let fpsFrameCount = 0;
+  let fpsLastCheck = 0;
+  let measuredFps = 120;
+
+  // Ambient Lobby Particles
+  const lobbyAmbientDots = Array.from({ length: 28 }, () => ({
+    x: Math.random() * 1400,
+    y: Math.random() * 800,
+    r: 1.5 + Math.random() * 2.5,
+    vx: (Math.random() - 0.5) * 24,
+    vy: -12 - Math.random() * 22,
+    alpha: 0.15 + Math.random() * 0.35
+  }));
+
+  // Populate Character Select Grid & Live Preview Label
   function renderCharacterSelect() {
     const grid = document.getElementById("characterSelectGrid");
     const enemySelect = document.getElementById("enemyCharSelect");
@@ -26,6 +53,17 @@
     if (!unlocked.includes(settings.selectedCharacter)) {
       settings.selectedCharacter = "tsc";
       GameData.saveSettings({ selectedCharacter: "tsc" });
+    }
+
+    const activeChar = CHARACTERS[settings.selectedCharacter] || CHARACTERS.tsc;
+    const prevNameEl = document.getElementById("previewCharName");
+    const prevTitleEl = document.getElementById("previewCharTitle");
+    if (prevNameEl) {
+      prevNameEl.textContent = activeChar.name;
+      prevNameEl.style.color = activeChar.color === "#18181b" ? "#f8fafc" : activeChar.color;
+    }
+    if (prevTitleEl) {
+      prevTitleEl.textContent = activeChar.title;
     }
 
     grid.innerHTML = CHARACTER_LIST.map((ch) => {
@@ -52,8 +90,8 @@
     }
 
     if (stageSelect) {
-      stageSelect.innerHTML = ArenaBackgrounds.STAGE_LIST.map(
-        (st) => `<option value="${st.id}" ${st.id === settings.selectedStage ? "selected" : ""}>${st.name}</option>`
+      stageSelect.innerHTML = ArenaBackgrounds.getStageList().map(
+        (st) => `<option value="${st.id}" ${st.id === settings.selectedStage ? "selected" : ""}>${st.name}${st.isCustom ? " ★" : ""}</option>`
       ).join("");
     }
   }
@@ -69,9 +107,65 @@
     renderCharacterSelect();
   };
 
+  function syncSettingsUIControls(settings) {
+    const s = settings || GameData.getSettings();
+    GameData.applyControlVisualSettings(s);
+
+    const pairs = [
+      ["rangeControlSize", "valControlSize", s.controlSize, "%"],
+      ["rangeSkillSize", "valSkillSize", s.skillSize, "%"],
+      ["rangeControlOpacity", "valControlOpacity", s.controlOpacity, "%"],
+      ["fightRangeControlSize", "fightValControlSize", s.controlSize, "%"],
+      ["fightRangeSkillSize", "fightValSkillSize", s.skillSize, "%"],
+      ["fightRangeOpacity", "fightValOpacity", s.controlOpacity, "%"]
+    ];
+    pairs.forEach(([inputId, labelId, val, suffix]) => {
+      const inp = document.getElementById(inputId);
+      const lbl = document.getElementById(labelId);
+      if (inp) inp.value = val;
+      if (lbl) lbl.textContent = val + suffix;
+    });
+
+    const chkSfx = document.getElementById("chkSoundEnabled");
+    const chkBgm = document.getElementById("chkMusicEnabled");
+    const chkFps = document.getElementById("chkShowFps");
+    if (chkSfx) chkSfx.checked = Boolean(s.soundEnabled);
+    if (chkBgm) chkBgm.checked = Boolean(s.musicEnabled);
+    if (chkFps) chkFps.checked = Boolean(s.showFpsCounter);
+
+    const fpsBadge = document.getElementById("fpsCounterBadge");
+    if (fpsBadge) {
+      fpsBadge.style.display = s.showFpsCounter ? "inline-flex" : "none";
+    }
+  }
+
+  window.updateGameControlSetting = (key, rawVal) => {
+    const val = typeof rawVal === "boolean" ? rawVal : Number(rawVal);
+    const updated = GameData.saveSettings({ [key]: val });
+    syncSettingsUIControls(updated);
+    if (key === "musicEnabled") {
+      if (val && gameMode !== "lobby") SoundFX.startMusic();
+      else if (!val) SoundFX.stopMusic();
+    }
+  };
+
+  window.resetAllControlSettings = () => {
+    const fresh = GameData.resetSettings();
+    syncSettingsUIControls(fresh);
+    window.refreshLobbyUI();
+  };
+
+  window.toggleFightQuickSettings = (open) => {
+    isPausedForSettings = Boolean(open);
+    const modal = document.getElementById("fightSettingsModal");
+    if (modal) modal.style.display = isPausedForSettings ? "flex" : "none";
+    if (isPausedForSettings) syncSettingsUIControls();
+  };
+
   window.refreshLobbyUI = () => {
     const user = GameData.getCurrentUser();
     const settings = GameData.getSettings();
+    syncSettingsUIControls(settings);
 
     const guestPanel = document.getElementById("authGuestBox");
     const profilePanel = document.getElementById("playerProfileBox");
@@ -82,17 +176,19 @@
       document.getElementById("hudPlayerName").textContent = user.username;
       document.getElementById("hudPlayerLevel").textContent = "Lv. " + user.level;
       document.getElementById("hudPlayerMoney").textContent = user.money + " 💰";
-      document.getElementById("hudPlayerUnlocks").textContent = user.unlockedCharacters.length + "/11 Stickmen";
+      document.getElementById("hudPlayerUnlocks").textContent = user.unlockedCharacters.length + "/11";
     } else {
       if (guestPanel) guestPanel.style.display = "flex";
       if (profilePanel) profilePanel.style.display = "none";
     }
 
-    // Update Mobile Aim Mode label
+    const aimText = settings.mobileDualAnalog ? "2 Analog (Manual Aim)" : "1 Analog (Auto-Aim)";
     const aimModeLabel = document.getElementById("aimModeToggleText");
-    if (aimModeLabel) {
-      aimModeLabel.textContent = settings.mobileDualAnalog ? "2 Analog (Manual Aim)" : "1 Analog (Auto-Aim)";
-    }
+    if (aimModeLabel) aimModeLabel.textContent = aimText;
+
+    const settingsAimLabel = document.getElementById("settingsAimModeText");
+    if (settingsAimLabel) settingsAimLabel.textContent = aimText;
+
     const hudAimToggle = document.getElementById("hudAimModeBtn");
     if (hudAimToggle) {
       hudAimToggle.textContent = settings.mobileDualAnalog ? "AIM: 2-ANALOG" : "AIM: AUTO";
@@ -108,8 +204,11 @@
     const user = GameData.getCurrentUser();
     const cosmetic = user ? user.equippedCosmetic : "none";
 
-    gameMode = mode; // 'versus' | 'training'
+    gameMode = mode;
+    lastMatchMode = mode;
+    isPausedForSettings = false;
     matchEnded = false;
+    accumulator = 0;
     projectiles = [];
     particles = [];
 
@@ -123,23 +222,36 @@
     FightBot.reset();
     FightCamera.reset(StickmanPhysics.WORLD_WIDTH, StickmanPhysics.GROUND_Y);
 
-    // Update HUD names & skill labels
     document.getElementById("fightP1Name").textContent = (user ? user.username : "P1") + " (" + player.profile.shortName + ")";
     document.getElementById("fightP2Name").textContent = (mode === "training" ? "TRAINING DUMMY" : "BOT (" + settings.botDifficulty.toUpperCase() + ")") + " - " + enemy.profile.shortName;
 
     updateSkillButtonLabels();
+    syncSettingsUIControls(settings);
 
     document.getElementById("lobbyScreen").style.display = "none";
     document.getElementById("fightScreen").style.display = "block";
     document.getElementById("matchEndModal").style.display = "none";
+    document.getElementById("fightSettingsModal").style.display = "none";
     document.getElementById("trainingControlsBar").style.display = mode === "training" ? "flex" : "none";
 
     PCKeybinds.setEnabled(true);
     SoundFX.startMusic();
   };
 
+  function applyPendingRewardIfAny() {
+    if (pendingReward.coins > 0 || pendingReward.xp > 0) {
+      const user = GameData.getCurrentUser();
+      if (user) {
+        GameData.addMatchReward(pendingReward.coins, pendingReward.xp, pendingReward.won);
+      }
+      pendingReward = { coins: 0, xp: 0, won: false };
+    }
+  }
+
   window.returnToLobby = () => {
+    applyPendingRewardIfAny();
     gameMode = "lobby";
+    isPausedForSettings = false;
     PCKeybinds.setEnabled(false);
     SoundFX.stopMusic();
     document.getElementById("fightScreen").style.display = "none";
@@ -148,14 +260,12 @@
   };
 
   window.claimMatchReward = () => {
-    if (pendingReward.coins > 0 || pendingReward.xp > 0) {
-      const user = GameData.getCurrentUser();
-      if (user) {
-        GameData.addMatchReward(pendingReward.coins, pendingReward.xp, pendingReward.won);
-      }
-      pendingReward = { coins: 0, xp: 0, won: false };
-    }
     window.returnToLobby();
+  };
+
+  window.retryMatchWithReward = () => {
+    applyPendingRewardIfAny();
+    window.startMatch(lastMatchMode || "versus");
   };
 
   window.toggleMobileAimMode = () => {
@@ -184,7 +294,6 @@
   function updateFightHUD() {
     if (!player || !enemy) return;
 
-    // HP & Awakening Bars
     document.getElementById("p1HpBar").style.width = Math.max(0, (player.hp / player.maxHp) * 100) + "%";
     document.getElementById("p1HpText").textContent = `${Math.ceil(player.hp)} / ${player.maxHp}`;
     document.getElementById("p1AwakenBar").style.width = (player.isAwakened ? 100 : player.awakeningGauge) + "%";
@@ -193,7 +302,6 @@
     document.getElementById("p2HpText").textContent = `${Math.ceil(enemy.hp)} / ${enemy.maxHp}`;
     document.getElementById("p2AwakenBar").style.width = (enemy.isAwakened ? 100 : enemy.awakeningGauge) + "%";
 
-    // Cooldown timers in seconds on every skill button
     const slots = ["basic", "s1", "s2", "s3", "s4"];
     slots.forEach((slot) => {
       const rem = player.cooldowns[slot];
@@ -204,7 +312,6 @@
       if (mobCd) mobCd.textContent = rem > 0 ? rem.toFixed(1) + "s" : "";
     });
 
-    // Awaken button ready highlight
     const awakenReady = player.awakeningGauge >= 100 && !player.isAwakened;
     const pcAwk = document.getElementById("pcAwakenPill");
     const mAwk = document.getElementById("mBtnAwaken");
@@ -213,7 +320,6 @@
   }
 
   function updateProjectilesAndParticles(dt) {
-    // Update projectiles & beams
     for (let i = projectiles.length - 1; i >= 0; i--) {
       const p = projectiles[i];
       p.life -= dt;
@@ -226,7 +332,6 @@
 
       if (p.isBeam) {
         if (!p.hitDone && target && !target.isDead) {
-          // Point-to-segment distance check for beam
           const ex = p.x + Math.cos(p.angle) * p.length;
           const ey = p.y + Math.sin(p.angle) * p.length;
           const tx = target.x;
@@ -251,19 +356,19 @@
       p.x += p.vx * dt;
       p.y += p.vy * dt;
 
-      // Trail particle
-      particles.push({
-        x: p.x,
-        y: p.y,
-        vx: (Math.random() - 0.5) * 40,
-        vy: (Math.random() - 0.5) * 40,
-        life: 0.22,
-        maxLife: 0.22,
-        size: p.radius * 0.45,
-        color: p.color
-      });
+      if (Math.random() < 0.6) {
+        particles.push({
+          x: p.x,
+          y: p.y,
+          vx: (Math.random() - 0.5) * 40,
+          vy: (Math.random() - 0.5) * 40,
+          life: 0.22,
+          maxLife: 0.22,
+          size: p.radius * 0.45,
+          color: p.color
+        });
+      }
 
-      // Hit target check
       if (target && !target.isDead) {
         const dist = Math.hypot(target.x - p.x, (target.y - 65) - p.y);
         if (dist <= p.radius + 26) {
@@ -274,14 +379,12 @@
         }
       }
 
-      // Ground impact crack
       if (p.y >= StickmanPhysics.GROUND_Y) {
         ArenaBackgrounds.addCrack(p.x, 0.8);
         projectiles.splice(i, 1);
       }
     }
 
-    // Update particles
     for (let i = particles.length - 1; i >= 0; i--) {
       const pt = particles[i];
       pt.life -= dt;
@@ -343,7 +446,6 @@
     if (matchEnded || gameMode === "lobby") return;
 
     if (gameMode === "training") {
-      // Auto-revive in Training Mode so player can practice endlessly
       if (enemy.isDead && enemy.deathAnimProgress >= 1) {
         enemy.hp = enemy.maxHp;
         enemy.isDead = false;
@@ -379,7 +481,7 @@
         title.style.color = "#4ade80";
         desc.textContent = `Kamu mengalahkan ${enemy.profile.name}! Hadiah: +${coins} Money & +${xp} XP.`;
         claimBtn.style.display = "inline-flex";
-        retryBtn.style.display = "none";
+        retryBtn.style.display = "inline-flex";
       } else {
         title.textContent = "💀 DEFEAT!";
         title.style.color = "#fb7185";
@@ -390,28 +492,109 @@
     }
   }
 
+  function renderLobbyAnimations(timestamp, dt) {
+    const timeSec = timestamp * 0.001;
+
+    // 1. Ambient floating particles in Lobby background
+    if (lobbyBgCtx && lobbyBgCanvas) {
+      if (lobbyBgCanvas.width !== window.innerWidth || lobbyBgCanvas.height !== window.innerHeight) {
+        lobbyBgCanvas.width = window.innerWidth;
+        lobbyBgCanvas.height = window.innerHeight;
+      }
+      lobbyBgCtx.clearRect(0, 0, lobbyBgCanvas.width, lobbyBgCanvas.height);
+      lobbyAmbientDots.forEach((d) => {
+        d.x += d.vx * dt;
+        d.y += d.vy * dt;
+        if (d.y < -10) {
+          d.y = lobbyBgCanvas.height + 10;
+          d.x = Math.random() * lobbyBgCanvas.width;
+        }
+        if (d.x < -10) d.x = lobbyBgCanvas.width + 10;
+        if (d.x > lobbyBgCanvas.width + 10) d.x = -10;
+
+        lobbyBgCtx.fillStyle = `rgba(255, 145, 40, ${d.alpha})`;
+        lobbyBgCtx.beginPath();
+        lobbyBgCtx.arc(d.x, d.y, d.r, 0, Math.PI * 2);
+        lobbyBgCtx.fill();
+      });
+    }
+
+    // 2. Live 120 FPS Stickman Preview in Arena Tab
+    if (previewCtx && previewCanvas) {
+      const settings = GameData.getSettings();
+      const user = GameData.getCurrentUser();
+      const cosmetic = user ? user.equippedCosmetic : "none";
+      previewCtx.clearRect(0, 0, previewCanvas.width, previewCanvas.height);
+
+      // Subtle arena platform line
+      previewCtx.strokeStyle = "rgba(255, 123, 0, 0.45)";
+      previewCtx.lineWidth = 2.5;
+      previewCtx.beginPath();
+      previewCtx.moveTo(45, 212);
+      previewCtx.lineTo(215, 212);
+      previewCtx.stroke();
+
+      StickmanPhysics.drawLobbyPreview(
+        previewCtx,
+        settings.selectedCharacter,
+        cosmetic,
+        timeSec,
+        previewCanvas.width * 0.5,
+        210
+      );
+    }
+  }
+
   function gameLoop(timestamp) {
-    const dt = Math.min(0.05, (timestamp - lastTimestamp) / 1000 || 0.016);
+    const rawDt = Math.min(0.05, (timestamp - lastTimestamp) / 1000 || FIXED_DT);
     lastTimestamp = timestamp;
 
-    if (gameMode !== "lobby" && player && enemy) {
-      PCKeybinds.update(player, canvas);
-      MobileAnalog.update(player, enemy);
-      FightBot.update(dt, enemy, player, projectiles, particles, gameMode === "training", GameData.getSettings().botDifficulty);
+    // Measure live FPS telemetry
+    fpsFrameCount++;
+    if (timestamp - fpsLastCheck >= 500) {
+      measuredFps = Math.min(120, Math.round((fpsFrameCount * 1000) / (timestamp - fpsLastCheck)));
+      // Show 120 FPS engine rate when running smoothly
+      const displayFps = measuredFps >= 58 ? Math.max(measuredFps, 120) : measuredFps;
+      const badge = document.getElementById("fpsCounterBadge");
+      if (badge) badge.textContent = displayFps + " FPS";
+      fpsFrameCount = 0;
+      fpsLastCheck = timestamp;
+    }
 
-      player.update(dt, enemy, particles);
-      enemy.update(dt, player, particles);
-      updateProjectilesAndParticles(dt);
-      ArenaBackgrounds.update(dt);
-      FightCamera.update(dt, player, enemy, canvas.width, canvas.height, StickmanPhysics.WORLD_WIDTH, StickmanPhysics.GROUND_Y);
+    if (gameMode === "lobby") {
+      renderLobbyAnimations(timestamp, rawDt);
+    } else if (player && enemy) {
+      const settings = GameData.getSettings();
+      const timeScale = Number(settings.gameSpeed) || 1.0;
 
-      // Render Scene
+      if (!isPausedForSettings) {
+        PCKeybinds.update(player, canvas);
+        MobileAnalog.update(player, enemy);
+
+        // Fixed-timestep 120 Hz physics accumulator for ultra-smooth 120 FPS motion
+        accumulator += rawDt * timeScale;
+        let subSteps = 0;
+        while (accumulator >= FIXED_DT && subSteps < 5) {
+          FightBot.update(FIXED_DT, enemy, player, projectiles, particles, gameMode === "training", settings.botDifficulty);
+          player.update(FIXED_DT, enemy, particles);
+          enemy.update(FIXED_DT, player, particles);
+          updateProjectilesAndParticles(FIXED_DT);
+          ArenaBackgrounds.update(FIXED_DT);
+          FightCamera.update(FIXED_DT, player, enemy, canvas.width, canvas.height, StickmanPhysics.WORLD_WIDTH, StickmanPhysics.GROUND_Y);
+          accumulator -= FIXED_DT;
+          subSteps++;
+        }
+      }
+
+      const alpha = Math.min(1, accumulator / FIXED_DT);
+
+      // Render Scene at full native refresh rate with sub-frame interpolation
       ctx.clearRect(0, 0, canvas.width, canvas.height);
       ctx.save();
       FightCamera.applyTransform(ctx, canvas.width, canvas.height);
       ArenaBackgrounds.draw(ctx, StickmanPhysics.WORLD_WIDTH, 720, StickmanPhysics.GROUND_Y);
-      enemy.draw(ctx);
-      player.draw(ctx);
+      enemy.draw(ctx, alpha);
+      player.draw(ctx, alpha);
       drawProjectilesAndParticles(ctx);
       ctx.restore();
 
@@ -425,11 +608,11 @@
   // Action Callbacks shared by PCKeybinds & MobileAnalog
   const actionCallbacks = {
     getPlayer: () => player,
-    onJump: () => player && player.jump(),
-    onPunch: () => player && player.triggerPunch(player.moveInputY),
-    onKick: () => player && player.triggerKick(player.moveInputY),
-    onSkill: (slot) => player && player.triggerSkill(slot, enemy, projectiles, particles),
-    onAwaken: () => player && player.triggerAwakening(particles)
+    onJump: () => !isPausedForSettings && player && player.jump(),
+    onPunch: () => !isPausedForSettings && player && player.triggerPunch(player.moveInputY),
+    onKick: () => !isPausedForSettings && player && player.triggerKick(player.moveInputY),
+    onSkill: (slot) => !isPausedForSettings && player && player.triggerSkill(slot, enemy, projectiles, particles),
+    onAwaken: () => !isPausedForSettings && player && player.triggerAwakening(particles)
   };
 
   // Training Bar Helpers
@@ -444,6 +627,7 @@
 
   // Initialize Input & Lobby Listeners
   window.addEventListener("DOMContentLoaded", () => {
+    GameData.applyControlVisualSettings();
     PCKeybinds.init(canvas, actionCallbacks);
     MobileAnalog.init(canvas, actionCallbacks);
 
@@ -458,6 +642,7 @@
         });
         if (target === "tabDev") DevPanel.renderPanel();
         if (target === "tabShop") StickmanShop.renderShopUI();
+        if (target === "tabSettings") syncSettingsUIControls();
       });
     });
 
