@@ -15,11 +15,13 @@
     <p style="color:#94a3b8; margin-top:8px;">Game pertarungan SHITMAN ini dirancang dalam tampilan Landscape untuk pengalaman 120 FPS terbaik di Mobile & PC.</p>
   </div>
 
-  <!-- MAIN LOBBY SCREEN (LIQUID GLASS UI) -->
+  <!-- MAIN LOBBY SCREEN (REPOSITIONED LEFT SIDEBAR + HERO STAGE LIQUID GLASS UI) -->
   <div id="lobbyScreen">
     <canvas id="lobbyBgCanvas"></canvas>
+    <div class="lobby-ambient-glow"></div>
 
-    <header class="glass-panel lobby-topbar">
+    <!-- LEFT VERTICAL COMMAND SIDEBAR -->
+    <aside class="glass-panel lobby-sidebar">
       <div class="brand-logo-wrap">
         <div class="stickman-svg-logo">
           <svg width="32" height="32" viewBox="0 0 64 64" fill="none">
@@ -31,331 +33,394 @@
           </svg>
         </div>
         <div class="brand-title">
-          <div style="display:flex; align-items:center; gap:8px;">
+          <div style="display:flex; align-items:center; gap:7px;">
             <h1>SHITMAN</h1>
             <span class="fps-pill-tag">120 FPS</span>
           </div>
-          <span>2D Arena Stickman Fighter • Liquid Glass Edition</span>
+          <span>2D Stickman Fighter</span>
         </div>
       </div>
 
-      <!-- Tidy Centered Navigation Tabs -->
+      <!-- Vertical Navigation Rail -->
       <nav class="lobby-nav">
-        <button class="glass-btn active" data-tab="tabPlay">⚔️ Arena</button>
-        <button class="glass-btn" data-tab="tabShop">🛒 Shop</button>
-        <button class="glass-btn" data-tab="tabInfo">📖 Info</button>
-        <button class="glass-btn" data-tab="tabSettings">⚙️ Settings</button>
-        <button class="glass-btn" data-tab="tabDev">🛠️ Dev Panel</button>
+        <button class="glass-btn nav-rail-btn active" data-tab="tabPlay">
+          <span class="nav-icon">⚔️</span>
+          <span class="nav-text">
+            <strong>Arena Fight</strong>
+            <small>Pilih Fighter & Duel</small>
+          </span>
+        </button>
+        <button class="glass-btn nav-rail-btn" data-tab="tabShop">
+          <span class="nav-icon">🛒</span>
+          <span class="nav-text">
+            <strong>Shop & Aura</strong>
+            <small>Unlock Karakter</small>
+          </span>
+        </button>
+        <button class="glass-btn nav-rail-btn" data-tab="tabInfo">
+          <span class="nav-icon">📖</span>
+          <span class="nav-text">
+            <strong>Encyclopedia</strong>
+            <small>Daftar Skill & Lore</small>
+          </span>
+        </button>
+        <button class="glass-btn nav-rail-btn" data-tab="tabSettings">
+          <span class="nav-icon">⚙️</span>
+          <span class="nav-text">
+            <strong>Settings</strong>
+            <small>Kontrol, Audio & FPS</small>
+          </span>
+        </button>
+        <button class="glass-btn nav-rail-btn" data-tab="tabDev">
+          <span class="nav-icon">🛠️</span>
+          <span class="nav-text">
+            <strong>Dev Panel</strong>
+            <small>Custom Map & Balance</small>
+          </span>
+        </button>
       </nav>
 
-      <!-- Account Register / Login & Profile Bar -->
-      <div id="authGuestBox" class="auth-strip">
-        <input type="text" id="authUserInput" placeholder="Username" />
-        <input type="password" id="authPassInput" placeholder="Password" />
-        <button id="btnLogin" class="glass-btn secondary sm">Login</button>
-        <button id="btnRegister" class="glass-btn primary sm">Register</button>
-        <small id="authFeedback" style="color:#facc15; width:100%; font-size:11px; text-align:right;"></small>
-      </div>
+      <!-- Bottom-Left Account Register / Login & Profile Card -->
+      <div class="sidebar-account-box">
+        <div id="authGuestBox" class="auth-strip">
+          <div class="auth-box-title">👤 Akun Player</div>
+          <div class="auth-inputs-row">
+            <input type="text" id="authUserInput" placeholder="Username" />
+            <input type="password" id="authPassInput" placeholder="Password" />
+          </div>
+          <div class="auth-btns-row">
+            <button id="btnLogin" class="glass-btn secondary sm" style="flex:1;">Login</button>
+            <button id="btnRegister" class="glass-btn primary sm" style="flex:1;">Register</button>
+          </div>
+          <small id="authFeedback" style="color:#facc15; font-size:10.5px; line-height:1.2;"></small>
+        </div>
 
-      <div id="playerProfileBox" class="auth-strip" style="display:none;">
-        <span class="stat-badge">👤 <strong id="hudPlayerName">Player</strong></span>
-        <span class="stat-badge" id="hudPlayerLevel">Lv. 1</span>
-        <span class="stat-badge" id="hudPlayerMoney">600 💰</span>
-        <span class="stat-badge" id="hudPlayerUnlocks">3/11</span>
-        <button id="btnLogout" class="glass-btn danger sm">Logout</button>
+        <div id="playerProfileBox" class="auth-strip profile-mode" style="display:none;">
+          <div class="profile-top-row">
+            <span class="stat-badge player-name-pill">👤 <strong id="hudPlayerName">Player</strong></span>
+            <span class="stat-badge level-pill" id="hudPlayerLevel">Lv. 1</span>
+          </div>
+          <div class="profile-stats-row">
+            <span class="stat-badge money-pill" id="hudPlayerMoney">600 💰</span>
+            <span class="stat-badge unlock-pill" id="hudPlayerUnlocks">3/11</span>
+          </div>
+          <button id="btnLogout" class="glass-btn danger sm" style="width:100%;">Logout</button>
+        </div>
       </div>
-    </header>
+    </aside>
 
-    <!-- TAB 1: ARENA FIGHT & CHARACTER SELECT -->
-    <section id="tabPlay" class="glass-panel lobby-section tab-anim">
-      <div class="play-grid">
-        <div class="roster-column">
-          <div class="section-header-row">
-            <div>
-              <h3>Pilih Karakter Stickman</h3>
-              <small style="color:#94a3b8;">Pilih stickman yang sudah kamu unlock untuk bertarung.</small>
+    <!-- RIGHT MAIN CONTENT WORKSPACE -->
+    <main class="lobby-workspace">
+
+      <!-- TAB 1: ARENA FIGHT & CHARACTER SELECT (HERO STAGE + RIGHT SETUP + BOTTOM ROSTER DOCK) -->
+      <section id="tabPlay" class="lobby-section tab-anim">
+        <div class="play-layout">
+          <div class="play-top-stage">
+            <!-- Center Hero 120 FPS Animated Stickman Spotlight -->
+            <div class="glass-panel preview-stage-card">
+              <div class="preview-header">
+                <span class="preview-tag">● LIVE 120 FPS SHOWCASE</span>
+                <h2 id="previewCharName" style="color:#ff9e2c;">THE SECOND COMING</h2>
+                <small id="previewCharTitle" style="color:#cbd5e1;">The Chosen One's Return</small>
+              </div>
+
+              <div class="preview-canvas-wrap">
+                <div class="pedestal-glow-ring"></div>
+                <canvas id="lobbyPreviewCanvas" width="300" height="240"></canvas>
+              </div>
+
+              <div id="previewCharStatsStrip" class="preview-stats-strip">
+                <span class="mini-stat-pill">❤️ HP 1100</span>
+                <span class="mini-stat-pill">⚡ SPD 340</span>
+                <span class="mini-stat-pill">🔥 AWAKENED GREEN FORM</span>
+              </div>
+            </div>
+
+            <!-- Right Battle Setup & Launch Command Card -->
+            <div class="glass-panel match-setup-panel">
+              <div>
+                <div class="setup-header-badge">
+                  <span>⚔️ BATTLE SETUP</span>
+                  <span class="vs-chip">1V1 DUEL</span>
+                </div>
+                <div class="setup-row" style="margin-top:8px;">
+                  <label>Lawan (Enemy Bot):</label>
+                  <select id="enemyCharSelect"></select>
+                </div>
+                <div class="setup-row" style="margin-top:7px;">
+                  <label>Kesulitan Bot:</label>
+                  <select id="botDiffSelect">
+                    <option value="easy">Easy (Santai)</option>
+                    <option value="normal" selected>Normal (Seimbang)</option>
+                    <option value="hard">Hard (Agresif & Kombo)</option>
+                    <option value="impossible">Impossible (Master AI)</option>
+                  </select>
+                </div>
+                <div class="setup-row" style="margin-top:7px;">
+                  <label>Map / Arena:</label>
+                  <select id="stageSelect"></select>
+                </div>
+                <div class="setup-row" style="margin-top:7px;">
+                  <label>Kontrol Aim Mobile:</label>
+                  <button class="glass-btn secondary sm" style="width:100%;" onclick="toggleMobileAimMode()">
+                    🎮 <span id="aimModeToggleText">1 Analog (Auto-Aim)</span>
+                  </button>
+                </div>
+              </div>
+
+              <div style="display:flex; flex-direction:column; gap:7px; margin-top:10px;">
+                <button class="glass-btn primary big-play-btn" onclick="startMatch('versus')">▶ PLAY VS BOT</button>
+                <button class="glass-btn secondary" onclick="startMatch('training')">🎯 TRAINING ARENA</button>
+              </div>
             </div>
           </div>
-          <div id="characterSelectGrid" class="char-select-grid"></div>
-        </div>
 
-        <!-- Center Live 120 FPS Animated Stickman Preview -->
-        <div class="glass-card preview-stage-card">
-          <div class="preview-header">
-            <span class="preview-tag">LIVE 120 FPS PREVIEW</span>
-            <strong id="previewCharName" style="color:#ff9e2c;">THE SECOND COMING</strong>
+          <!-- Bottom Horizontal Fighter Roster Dock -->
+          <div class="glass-panel roster-bottom-dock">
+            <div class="roster-dock-header">
+              <div>
+                <h3>🥊 Fighter Roster</h3>
+                <small style="color:#94a3b8;">Klik karakter stickman untuk memilih jagoanmu</small>
+              </div>
+              <span class="roster-hint-pill">11 Alan Becker Fighters</span>
+            </div>
+            <div id="characterSelectGrid" class="char-select-grid"></div>
           </div>
-          <canvas id="lobbyPreviewCanvas" width="260" height="240"></canvas>
-          <small id="previewCharTitle" style="color:#94a3b8;">The Chosen One's Return</small>
         </div>
+      </section>
 
-        <!-- Right Match Setup & Launch -->
-        <div class="glass-card match-setup-panel">
+      <!-- TAB 2: SHOP & COSMETICS -->
+      <section id="tabShop" class="glass-panel lobby-section tab-anim" style="display:none;">
+        <div class="shop-split">
           <div>
-            <h3>Pengaturan Match</h3>
-            <div class="setup-row" style="margin-top:8px;">
-              <label>Lawan (Enemy Bot):</label>
-              <select id="enemyCharSelect"></select>
-            </div>
-            <div class="setup-row" style="margin-top:8px;">
-              <label>Kesulitan Bot:</label>
-              <select id="botDiffSelect">
-                <option value="easy">Easy (Santai)</option>
-                <option value="normal" selected>Normal (Seimbang)</option>
-                <option value="hard">Hard (Agresif & Kombo)</option>
-                <option value="impossible">Impossible (Master AI)</option>
-              </select>
-            </div>
-            <div class="setup-row" style="margin-top:8px;">
-              <label>Map / Arena:</label>
-              <select id="stageSelect"></select>
-            </div>
-            <div class="setup-row" style="margin-top:8px;">
-              <label>Kontrol Aim Mobile:</label>
-              <button class="glass-btn secondary sm" onclick="toggleMobileAimMode()">
-                🎮 <span id="aimModeToggleText">1 Analog (Auto-Aim)</span>
-              </button>
-            </div>
+            <h3>🔥 Toko Karakter Stickman</h3>
+            <div id="shopCharactersGrid" class="shop-cards-list"></div>
           </div>
-
-          <div style="display:flex; flex-direction:column; gap:8px; margin-top:10px;">
-            <button class="glass-btn primary big-play-btn" onclick="startMatch('versus')">▶ PLAY VS BOT</button>
-            <button class="glass-btn secondary" onclick="startMatch('training')">🎯 TRAINING ARENA</button>
-          </div>
-        </div>
-      </div>
-    </section>
-
-    <!-- TAB 2: SHOP & COSMETICS -->
-    <section id="tabShop" class="glass-panel lobby-section tab-anim" style="display:none;">
-      <div class="shop-split">
-        <div>
-          <h3>🔥 Toko Karakter Stickman</h3>
-          <div id="shopCharactersGrid" class="shop-cards-list"></div>
-        </div>
-        <div>
-          <h3>✨ Toko Cosmetics & Aura</h3>
-          <div id="shopCosmeticsGrid" class="shop-cards-list"></div>
-        </div>
-      </div>
-    </section>
-
-    <!-- TAB 3: CHARACTER ENCYCLOPEDIA / INFO -->
-    <section id="tabInfo" class="glass-panel lobby-section tab-anim" style="display:none;">
-      <div style="display:flex; gap:6px; flex-wrap:wrap; margin-bottom:10px;">
-        <button class="glass-btn sm" onclick="StickmanShop.openCharacterInfo('tsc')">TSC</button>
-        <button class="glass-btn sm" onclick="StickmanShop.openCharacterInfo('tco')">TCO</button>
-        <button class="glass-btn sm" onclick="StickmanShop.openCharacterInfo('tdl')">TDL</button>
-        <button class="glass-btn sm" onclick="StickmanShop.openCharacterInfo('ko')">King Orange</button>
-        <button class="glass-btn sm" onclick="StickmanShop.openCharacterInfo('victim')">Victim</button>
-        <button class="glass-btn sm" onclick="StickmanShop.openCharacterInfo('herobrine')">Herobrine</button>
-        <button class="glass-btn sm" onclick="StickmanShop.openCharacterInfo('purple')">Purple</button>
-        <button class="glass-btn sm" onclick="StickmanShop.openCharacterInfo('green')">Green</button>
-        <button class="glass-btn sm" onclick="StickmanShop.openCharacterInfo('yellow')">Yellow</button>
-        <button class="glass-btn sm" onclick="StickmanShop.openCharacterInfo('red')">Red</button>
-        <button class="glass-btn sm" onclick="StickmanShop.openCharacterInfo('blue')">Blue</button>
-      </div>
-      <div id="charInfoDetailBox" class="glass-card"></div>
-    </section>
-
-    <!-- TAB 4: GAME & CONTROL SETTINGS (CONTROL SIZE & SKILL SIZE) -->
-    <section id="tabSettings" class="glass-panel lobby-section tab-anim" style="display:none;">
-      <div class="settings-grid">
-        <div class="glass-card">
-          <h3>🎮 Ukuran Kontrol & Tombol Skill</h3>
-          <p style="font-size:12px; color:#94a3b8; margin:4px 0 12px;">Sesuaikan ukuran Analog, tombol aksi, dan tombol skill agar nyaman di layar HP maupun PC.</p>
-
-          <div class="slider-setting-row">
-            <div class="slider-label-top">
-              <label>🕹️ Control Size (Analog & Navigasi)</label>
-              <strong id="valControlSize" style="color:#38bdf8;">100%</strong>
-            </div>
-            <input type="range" id="rangeControlSize" min="60" max="150" value="100" oninput="updateGameControlSetting('controlSize', this.value)" />
-          </div>
-
-          <div class="slider-setting-row">
-            <div class="slider-label-top">
-              <label>⚡ Skill Size (Tombol Skill & Serangan)</label>
-              <strong id="valSkillSize" style="color:#ff9e2c;">100%</strong>
-            </div>
-            <input type="range" id="rangeSkillSize" min="60" max="150" value="100" oninput="updateGameControlSetting('skillSize', this.value)" />
-          </div>
-
-          <div class="slider-setting-row">
-            <div class="slider-label-top">
-              <label>👁️ Transparansi Kontrol (Opacity)</label>
-              <strong id="valControlOpacity" style="color:#4ade80;">92%</strong>
-            </div>
-            <input type="range" id="rangeControlOpacity" min="40" max="100" value="92" oninput="updateGameControlSetting('controlOpacity', this.value)" />
-          </div>
-
-          <!-- Live Visual Preview Box for Control & Skill Size -->
-          <div class="control-size-preview-box">
-            <div class="preview-analog-sample" id="sampleAnalogCircle">ANALOG</div>
-            <div class="preview-skills-sample" id="sampleSkillsRow">
-              <span class="sample-sk-pill">S1</span>
-              <span class="sample-sk-pill">S2</span>
-              <span class="sample-sk-pill">S3</span>
-              <span class="sample-sk-pill">S4</span>
-            </div>
-          </div>
-        </div>
-
-        <div class="glass-card" style="display:flex; flex-direction:column; justify-content:space-between;">
           <div>
-            <h3>🔊 Audio, Tampilan & Performa 120 FPS</h3>
-            <div class="toggle-setting-row">
-              <span>Mode Kontrol Analog Mobile</span>
-              <button class="glass-btn secondary sm" onclick="toggleMobileAimMode()">
-                <span id="settingsAimModeText">1 Analog (Auto-Aim)</span>
-              </button>
-            </div>
-            <div class="toggle-setting-row">
-              <span>Efek Suara Pertarungan (SFX)</span>
-              <input type="checkbox" id="chkSoundEnabled" checked onchange="updateGameControlSetting('soundEnabled', this.checked)" />
-            </div>
-            <div class="toggle-setting-row">
-              <span>Musik Latar Arena (BGM)</span>
-              <input type="checkbox" id="chkMusicEnabled" checked onchange="updateGameControlSetting('musicEnabled', this.checked)" />
-            </div>
-            <div class="toggle-setting-row">
-              <span>Tampilkan Indikator 120 FPS di Arena</span>
-              <input type="checkbox" id="chkShowFps" checked onchange="updateGameControlSetting('showFpsCounter', this.checked)" />
-            </div>
-          </div>
-
-          <button class="glass-btn danger sm" style="margin-top:14px;" onclick="resetAllControlSettings()">↺ Reset Pengaturan Default</button>
-        </div>
-      </div>
-    </section>
-
-    <!-- TAB 5: DEVELOPER PANEL -->
-    <section id="tabDev" class="glass-panel lobby-section tab-anim" style="display:none;">
-      <div id="devAuthBox" class="glass-card" style="max-width:380px; margin:20px auto; text-align:center;">
-        <h3>🔐 Developer Authentication</h3>
-        <p style="font-size:12px; color:#94a3b8; margin:6px 0 12px;">Masukkan kredensial Developer untuk mengatur map baru, damage, skill, fisika arena, dan data akun.</p>
-        <div style="display:flex; flex-direction:column; gap:8px;">
-          <input type="text" id="devUserInput" placeholder="Developer Username" />
-          <input type="password" id="devPassInput" placeholder="Developer Password" />
-          <button id="btnDevLogin" class="glass-btn primary">Masuk Developer Panel</button>
-          <small id="devAuthMsg" style="color:#fb7185;"></small>
-        </div>
-      </div>
-
-      <div id="devContentBox" style="display:none;">
-        <div class="dev-topbar-header">
-          <div>
-            <h3>🛠️ Developer Control Center (Mrfarid)</h3>
-            <small style="color:#94a3b8;">Kelola custom map baru, fisika arena, damage karakter, dan akun player.</small>
-          </div>
-          <div style="display:flex; gap:6px; flex-wrap:wrap;">
-            <button class="glass-btn sm active" data-dev-sub="devSubMaps" onclick="DevPanel.switchSubTab('devSubMaps')">🗺️ Upload Map & Arena</button>
-            <button class="glass-btn sm" data-dev-sub="devSubCombat" onclick="DevPanel.switchSubTab('devSubCombat')">⚔️ Damage & HP</button>
-            <button class="glass-btn sm" data-dev-sub="devSubAccounts" onclick="DevPanel.switchSubTab('devSubAccounts')">👥 Akun Player</button>
-            <button class="glass-btn sm" data-dev-sub="devSubUi" onclick="DevPanel.switchSubTab('devSubUi')">🎛️ Default Kontrol</button>
+            <h3>✨ Toko Cosmetics & Aura</h3>
+            <div id="shopCosmeticsGrid" class="shop-cards-list"></div>
           </div>
         </div>
+      </section>
 
-        <!-- DEV SUB-TAB 1: UPLOAD MAP BARU & ARENA PHYSICS -->
-        <div id="devSubMaps" class="dev-sub-section">
-          <div class="dev-grid">
-            <div class="glass-card">
-              <h4>🗺️ Upload Map / Arena Baru</h4>
-              <p style="font-size:11px; color:#94a3b8; margin:4px 0 8px;">Upload gambar dari perangkat (PNG/JPG/WebP) atau masukkan URL gambar untuk membuat map pertarungan baru.</p>
-              <div style="display:flex; flex-direction:column; gap:8px;">
-                <input type="text" id="devMapNameInput" placeholder="Nama Map Baru (contoh: Cyber Arena)" />
-                <input type="file" id="devMapFileInput" accept="image/*" onchange="DevPanel.handleMapFileUpload(this)" />
-                <input type="text" id="devMapUrlInput" placeholder="Atau tempel URL gambar map..." oninput="DevPanel.handleMapUrlChange(this.value)" />
-                <div style="display:flex; gap:10px; flex-wrap:wrap; font-size:11px;">
-                  <label>Warna Tanah: <input type="color" id="devMapGroundColor" value="#1e293b" /></label>
-                  <label>Garis Glow: <input type="color" id="devMapAccentColor" value="#ff7b00" /></label>
-                  <label>Retakan Tanah: <input type="color" id="devMapCrackColor" value="#0f172a" /></label>
-                </div>
-                <img id="devMapPreviewImg" alt="Preview Map" style="display:none; width:100%; max-height:125px; object-fit:cover; border-radius:10px; border:1px solid rgba(255,255,255,0.2);" />
-                <button class="glass-btn primary sm" onclick="DevPanel.saveUploadedMap()">➕ Simpan & Pasang Map Baru</button>
-                <small id="devMapUploadMsg" style="font-size:11px;"></small>
-              </div>
-            </div>
-
-            <div style="display:flex; flex-direction:column; gap:10px;">
-              <div class="glass-card">
-                <h4>🌍 Map Aktif & Daftar Custom Maps</h4>
-                <select id="devStageSelect" onchange="DevPanel.changeStage(this.value)" style="width:100%; margin:6px 0 10px;"></select>
-                <div id="devCustomMapsList"></div>
-              </div>
-
-              <div class="glass-card">
-                <h4>⚡ Settingan Fisika & Combat Arena</h4>
-                <div class="dev-skill-row">
-                  <span>Gravitasi Arena (Default 1.0)</span>
-                  <input type="number" id="devGravityInput" step="0.1" min="0.4" max="2.0" value="1.0" onchange="DevPanel.updatePhysicsSetting('gravityScale', Number(this.value))" />
-                </div>
-                <div class="dev-skill-row">
-                  <span>Kecepatan Game / Time Scale (Default 1.0)</span>
-                  <input type="number" id="devGameSpeedInput" step="0.1" min="0.4" max="1.8" value="1.0" onchange="DevPanel.updatePhysicsSetting('gameSpeed', Number(this.value))" />
-                </div>
-                <div class="dev-skill-row">
-                  <span>Multiplier Isi Awakening (Default 1.0)</span>
-                  <input type="number" id="devAwakenRateInput" step="0.2" min="0.5" max="5.0" value="1.0" onchange="DevPanel.updatePhysicsSetting('awakenRate', Number(this.value))" />
-                </div>
-                <div class="dev-skill-row">
-                  <span>Developer God Mode (HP & Awaken Penuh)</span>
-                  <input type="checkbox" id="devGodModeCheck" onchange="DevPanel.updatePhysicsSetting('devGodMode', this.checked)" />
-                </div>
-                <div class="dev-skill-row">
-                  <span>Tampilkan Hitbox Debug Arena</span>
-                  <input type="checkbox" id="devHitboxCheck" onchange="DevPanel.updatePhysicsSetting('hitboxDebug', this.checked)" />
-                </div>
-              </div>
-            </div>
-          </div>
+      <!-- TAB 3: CHARACTER ENCYCLOPEDIA / INFO -->
+      <section id="tabInfo" class="glass-panel lobby-section tab-anim" style="display:none;">
+        <div style="display:flex; gap:6px; flex-wrap:wrap; margin-bottom:10px;">
+          <button class="glass-btn sm" onclick="StickmanShop.openCharacterInfo('tsc')">TSC</button>
+          <button class="glass-btn sm" onclick="StickmanShop.openCharacterInfo('tco')">TCO</button>
+          <button class="glass-btn sm" onclick="StickmanShop.openCharacterInfo('tdl')">TDL</button>
+          <button class="glass-btn sm" onclick="StickmanShop.openCharacterInfo('ko')">King Orange</button>
+          <button class="glass-btn sm" onclick="StickmanShop.openCharacterInfo('victim')">Victim</button>
+          <button class="glass-btn sm" onclick="StickmanShop.openCharacterInfo('herobrine')">Herobrine</button>
+          <button class="glass-btn sm" onclick="StickmanShop.openCharacterInfo('purple')">Purple</button>
+          <button class="glass-btn sm" onclick="StickmanShop.openCharacterInfo('green')">Green</button>
+          <button class="glass-btn sm" onclick="StickmanShop.openCharacterInfo('yellow')">Yellow</button>
+          <button class="glass-btn sm" onclick="StickmanShop.openCharacterInfo('red')">Red</button>
+          <button class="glass-btn sm" onclick="StickmanShop.openCharacterInfo('blue')">Blue</button>
         </div>
+        <div id="charInfoDetailBox" class="glass-card"></div>
+      </section>
 
-        <!-- DEV SUB-TAB 2: DAMAGE & HP EDITOR -->
-        <div id="devSubCombat" class="dev-sub-section" style="display:none;">
-          <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:8px; flex-wrap:wrap;">
-            <select id="devCharFilterSelect" onchange="DevPanel.setCharFilter(this.value)"></select>
-            <button class="glass-btn danger sm" onclick="DevPanel.resetAllDamages()">Reset Default Damage</button>
-          </div>
-          <div id="devDamageEditor" class="dev-combat-grid"></div>
-        </div>
+      <!-- TAB 4: GAME & CONTROL SETTINGS (CONTROL SIZE & SKILL SIZE) -->
+      <section id="tabSettings" class="glass-panel lobby-section tab-anim" style="display:none;">
+        <div class="settings-grid">
+          <div class="glass-card">
+            <h3>🎮 Ukuran Kontrol & Tombol Skill</h3>
+            <p style="font-size:12px; color:#94a3b8; margin:4px 0 12px;">Sesuaikan ukuran Analog, tombol aksi, dan tombol skill agar nyaman di layar HP maupun PC.</p>
 
-        <!-- DEV SUB-TAB 3: PLAYER ACCOUNTS -->
-        <div id="devSubAccounts" class="dev-sub-section" style="display:none;">
-          <div class="glass-card" style="margin-bottom:10px;">
-            <h4>➕ Buat Akun Player Baru</h4>
-            <div style="display:flex; gap:8px; flex-wrap:wrap; margin-top:6px;">
-              <input type="text" id="devNewAccUser" placeholder="Username Baru" />
-              <input type="text" id="devNewAccPass" placeholder="Password" />
-              <input type="number" id="devNewAccMoney" placeholder="Money" value="1000" style="width:100px;" />
-              <button class="glass-btn success sm" onclick="DevPanel.createNewPlayerAccount()">Buat Akun</button>
-            </div>
-          </div>
-          <div id="devAccountsList"></div>
-        </div>
-
-        <!-- DEV SUB-TAB 4: UI & CONTROLS DEFAULTS -->
-        <div id="devSubUi" class="dev-sub-section" style="display:none;">
-          <div class="glass-card" style="max-width:480px;">
-            <h4>🎛️ Pengaturan Cepat Ukuran Kontrol & Skill</h4>
-            <div class="slider-setting-row" style="margin-top:8px;">
-              <div class="slider-label-top">
-                <label>Control Size (Analog)</label>
-                <span id="devCtrlValText">100%</span>
-              </div>
-              <input type="range" id="devCtrlSizeRange" min="60" max="150" value="100" oninput="updateGameControlSetting('controlSize', this.value); document.getElementById('devCtrlValText').textContent = this.value + '%';" />
-            </div>
             <div class="slider-setting-row">
               <div class="slider-label-top">
-                <label>Skill Size (Tombol Skill)</label>
-                <span id="devSkillValText">100%</span>
+                <label>🕹️ Control Size (Analog & Navigasi)</label>
+                <strong id="valControlSize" style="color:#38bdf8;">100%</strong>
               </div>
-              <input type="range" id="devSkillSizeRange" min="60" max="150" value="100" oninput="updateGameControlSetting('skillSize', this.value); document.getElementById('devSkillValText').textContent = this.value + '%';" />
+              <input type="range" id="rangeControlSize" min="60" max="150" value="100" oninput="updateGameControlSetting('controlSize', this.value)" />
+            </div>
+
+            <div class="slider-setting-row">
+              <div class="slider-label-top">
+                <label>⚡ Skill Size (Tombol Skill & Serangan)</label>
+                <strong id="valSkillSize" style="color:#ff9e2c;">100%</strong>
+              </div>
+              <input type="range" id="rangeSkillSize" min="60" max="150" value="100" oninput="updateGameControlSetting('skillSize', this.value)" />
+            </div>
+
+            <div class="slider-setting-row">
+              <div class="slider-label-top">
+                <label>👁️ Transparansi Kontrol (Opacity)</label>
+                <strong id="valControlOpacity" style="color:#4ade80;">92%</strong>
+              </div>
+              <input type="range" id="rangeControlOpacity" min="40" max="100" value="92" oninput="updateGameControlSetting('controlOpacity', this.value)" />
+            </div>
+
+            <!-- Live Visual Preview Box for Control & Skill Size -->
+            <div class="control-size-preview-box">
+              <div class="preview-analog-sample" id="sampleAnalogCircle">ANALOG</div>
+              <div class="preview-skills-sample" id="sampleSkillsRow">
+                <span class="sample-sk-pill">S1</span>
+                <span class="sample-sk-pill">S2</span>
+                <span class="sample-sk-pill">S3</span>
+                <span class="sample-sk-pill">S4</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="glass-card" style="display:flex; flex-direction:column; justify-content:space-between;">
+            <div>
+              <h3>🔊 Audio, Tampilan & Performa 120 FPS</h3>
+              <div class="toggle-setting-row">
+                <span>Mode Kontrol Analog Mobile</span>
+                <button class="glass-btn secondary sm" onclick="toggleMobileAimMode()">
+                  <span id="settingsAimModeText">1 Analog (Auto-Aim)</span>
+                </button>
+              </div>
+              <div class="toggle-setting-row">
+                <span>Efek Suara Pertarungan (SFX)</span>
+                <input type="checkbox" id="chkSoundEnabled" checked onchange="updateGameControlSetting('soundEnabled', this.checked)" />
+              </div>
+              <div class="toggle-setting-row">
+                <span>Musik Latar Arena (BGM)</span>
+                <input type="checkbox" id="chkMusicEnabled" checked onchange="updateGameControlSetting('musicEnabled', this.checked)" />
+              </div>
+              <div class="toggle-setting-row">
+                <span>Tampilkan Indikator 120 FPS di Arena</span>
+                <input type="checkbox" id="chkShowFps" checked onchange="updateGameControlSetting('showFpsCounter', this.checked)" />
+              </div>
+            </div>
+
+            <button class="glass-btn danger sm" style="margin-top:14px;" onclick="resetAllControlSettings()">↺ Reset Pengaturan Default</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 5: DEVELOPER PANEL -->
+      <section id="tabDev" class="glass-panel lobby-section tab-anim" style="display:none;">
+        <div id="devAuthBox" class="glass-card" style="max-width:380px; margin:20px auto; text-align:center;">
+          <h3>🔐 Developer Authentication</h3>
+          <p style="font-size:12px; color:#94a3b8; margin:6px 0 12px;">Masukkan kredensial Developer untuk mengatur map baru, damage, skill, fisika arena, dan data akun.</p>
+          <div style="display:flex; flex-direction:column; gap:8px;">
+            <input type="text" id="devUserInput" placeholder="Developer Username" />
+            <input type="password" id="devPassInput" placeholder="Developer Password" />
+            <button id="btnDevLogin" class="glass-btn primary">Masuk Developer Panel</button>
+            <small id="devAuthMsg" style="color:#fb7185;"></small>
+          </div>
+        </div>
+
+        <div id="devContentBox" style="display:none;">
+          <div class="dev-topbar-header">
+            <div>
+              <h3>🛠️ Developer Control Center (Mrfarid)</h3>
+              <small style="color:#94a3b8;">Kelola custom map baru, fisika arena, damage karakter, dan akun player.</small>
+            </div>
+            <div style="display:flex; gap:6px; flex-wrap:wrap;">
+              <button class="glass-btn sm active" data-dev-sub="devSubMaps" onclick="DevPanel.switchSubTab('devSubMaps')">🗺️ Upload Map & Arena</button>
+              <button class="glass-btn sm" data-dev-sub="devSubCombat" onclick="DevPanel.switchSubTab('devSubCombat')">⚔️ Damage & HP</button>
+              <button class="glass-btn sm" data-dev-sub="devSubAccounts" onclick="DevPanel.switchSubTab('devSubAccounts')">👥 Akun Player</button>
+              <button class="glass-btn sm" data-dev-sub="devSubUi" onclick="DevPanel.switchSubTab('devSubUi')">🎛️ Default Kontrol</button>
+            </div>
+          </div>
+
+          <!-- DEV SUB-TAB 1: UPLOAD MAP BARU & ARENA PHYSICS -->
+          <div id="devSubMaps" class="dev-sub-section">
+            <div class="dev-grid">
+              <div class="glass-card">
+                <h4>🗺️ Upload Map / Arena Baru</h4>
+                <p style="font-size:11px; color:#94a3b8; margin:4px 0 8px;">Upload gambar dari perangkat (PNG/JPG/WebP) atau masukkan URL gambar untuk membuat map pertarungan baru.</p>
+                <div style="display:flex; flex-direction:column; gap:8px;">
+                  <input type="text" id="devMapNameInput" placeholder="Nama Map Baru (contoh: Cyber Arena)" />
+                  <input type="file" id="devMapFileInput" accept="image/*" onchange="DevPanel.handleMapFileUpload(this)" />
+                  <input type="text" id="devMapUrlInput" placeholder="Atau tempel URL gambar map..." oninput="DevPanel.handleMapUrlChange(this.value)" />
+                  <div style="display:flex; gap:10px; flex-wrap:wrap; font-size:11px;">
+                    <label>Warna Tanah: <input type="color" id="devMapGroundColor" value="#1e293b" /></label>
+                    <label>Garis Glow: <input type="color" id="devMapAccentColor" value="#ff7b00" /></label>
+                    <label>Retakan Tanah: <input type="color" id="devMapCrackColor" value="#0f172a" /></label>
+                  </div>
+                  <img id="devMapPreviewImg" alt="Preview Map" style="display:none; width:100%; max-height:125px; object-fit:cover; border-radius:10px; border:1px solid rgba(255,255,255,0.2);" />
+                  <button class="glass-btn primary sm" onclick="DevPanel.saveUploadedMap()">➕ Simpan & Pasang Map Baru</button>
+                  <small id="devMapUploadMsg" style="font-size:11px;"></small>
+                </div>
+              </div>
+
+              <div style="display:flex; flex-direction:column; gap:10px;">
+                <div class="glass-card">
+                  <h4>🌍 Map Aktif & Daftar Custom Maps</h4>
+                  <select id="devStageSelect" onchange="DevPanel.changeStage(this.value)" style="width:100%; margin:6px 0 10px;"></select>
+                  <div id="devCustomMapsList"></div>
+                </div>
+
+                <div class="glass-card">
+                  <h4>⚡ Settingan Fisika & Combat Arena</h4>
+                  <div class="dev-skill-row">
+                    <span>Gravitasi Arena (Default 1.0)</span>
+                    <input type="number" id="devGravityInput" step="0.1" min="0.4" max="2.0" value="1.0" onchange="DevPanel.updatePhysicsSetting('gravityScale', Number(this.value))" />
+                  </div>
+                  <div class="dev-skill-row">
+                    <span>Kecepatan Game / Time Scale (Default 1.0)</span>
+                    <input type="number" id="devGameSpeedInput" step="0.1" min="0.4" max="1.8" value="1.0" onchange="DevPanel.updatePhysicsSetting('gameSpeed', Number(this.value))" />
+                  </div>
+                  <div class="dev-skill-row">
+                    <span>Multiplier Isi Awakening (Default 1.0)</span>
+                    <input type="number" id="devAwakenRateInput" step="0.2" min="0.5" max="5.0" value="1.0" onchange="DevPanel.updatePhysicsSetting('awakenRate', Number(this.value))" />
+                  </div>
+                  <div class="dev-skill-row">
+                    <span>Developer God Mode (HP & Awaken Penuh)</span>
+                    <input type="checkbox" id="devGodModeCheck" onchange="DevPanel.updatePhysicsSetting('devGodMode', this.checked)" />
+                  </div>
+                  <div class="dev-skill-row">
+                    <span>Tampilkan Hitbox Debug Arena</span>
+                    <input type="checkbox" id="devHitboxCheck" onchange="DevPanel.updatePhysicsSetting('hitboxDebug', this.checked)" />
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- DEV SUB-TAB 2: DAMAGE & HP EDITOR -->
+          <div id="devSubCombat" class="dev-sub-section" style="display:none;">
+            <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:8px; flex-wrap:wrap;">
+              <select id="devCharFilterSelect" onchange="DevPanel.setCharFilter(this.value)"></select>
+              <button class="glass-btn danger sm" onclick="DevPanel.resetAllDamages()">Reset Default Damage</button>
+            </div>
+            <div id="devDamageEditor" class="dev-combat-grid"></div>
+          </div>
+
+          <!-- DEV SUB-TAB 3: PLAYER ACCOUNTS -->
+          <div id="devSubAccounts" class="dev-sub-section" style="display:none;">
+            <div class="glass-card" style="margin-bottom:10px;">
+              <h4>➕ Buat Akun Player Baru</h4>
+              <div style="display:flex; gap:8px; flex-wrap:wrap; margin-top:6px;">
+                <input type="text" id="devNewAccUser" placeholder="Username Baru" />
+                <input type="text" id="devNewAccPass" placeholder="Password" />
+                <input type="number" id="devNewAccMoney" placeholder="Money" value="1000" style="width:100px;" />
+                <button class="glass-btn success sm" onclick="DevPanel.createNewPlayerAccount()">Buat Akun</button>
+              </div>
+            </div>
+            <div id="devAccountsList"></div>
+          </div>
+
+          <!-- DEV SUB-TAB 4: UI & CONTROLS DEFAULTS -->
+          <div id="devSubUi" class="dev-sub-section" style="display:none;">
+            <div class="glass-card" style="max-width:480px;">
+              <h4>🎛️ Pengaturan Cepat Ukuran Kontrol & Skill</h4>
+              <div class="slider-setting-row" style="margin-top:8px;">
+                <div class="slider-label-top">
+                  <label>Control Size (Analog)</label>
+                  <span id="devCtrlValText">100%</span>
+                </div>
+                <input type="range" id="devCtrlSizeRange" min="60" max="150" value="100" oninput="updateGameControlSetting('controlSize', this.value); document.getElementById('devCtrlValText').textContent = this.value + '%';" />
+              </div>
+              <div class="slider-setting-row">
+                <div class="slider-label-top">
+                  <label>Skill Size (Tombol Skill)</label>
+                  <span id="devSkillValText">100%</span>
+                </div>
+                <input type="range" id="devSkillSizeRange" min="60" max="150" value="100" oninput="updateGameControlSetting('skillSize', this.value); document.getElementById('devSkillValText').textContent = this.value + '%';" />
+              </div>
             </div>
           </div>
         </div>
-      </div>
-    </section>
+      </section>
+
+    </main>
   </div>
 
   <!-- FIGHT ARENA SCREEN -->

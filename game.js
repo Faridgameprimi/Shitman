@@ -65,6 +65,15 @@
     if (prevTitleEl) {
       prevTitleEl.textContent = activeChar.title;
     }
+    const prevStatsEl = document.getElementById("previewCharStatsStrip");
+    if (prevStatsEl) {
+      const activeStats = DamageSystem.getCharacterStats(activeChar.id);
+      prevStatsEl.innerHTML = `
+        <span class="mini-stat-pill">❤️ HP ${activeStats.hp}</span>
+        <span class="mini-stat-pill">⚡ SPD ${activeStats.speed}</span>
+        <span class="mini-stat-pill">🔥 ${activeChar.awakeningName}</span>
+      `;
+    }
 
     grid.innerHTML = CHARACTER_LIST.map((ch) => {
       const isUnlocked = unlocked.includes(ch.id);
@@ -530,8 +539,8 @@
       previewCtx.strokeStyle = "rgba(255, 123, 0, 0.45)";
       previewCtx.lineWidth = 2.5;
       previewCtx.beginPath();
-      previewCtx.moveTo(45, 212);
-      previewCtx.lineTo(215, 212);
+      previewCtx.moveTo(55, 212);
+      previewCtx.lineTo(previewCanvas.width - 55, 212);
       previewCtx.stroke();
 
       StickmanPhysics.drawLobbyPreview(

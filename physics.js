@@ -1,4 +1,4 @@
-// physics.js - 120 FPS Fluid Organic Stickman Animation, 2-Bone IK, Bezier Limbs,
+// physics.js - 120 FPS Fluid Organic Stickman Animation, Corrected 2-Bone IK, Bezier Limbs,
 // Smooth Head Turning, Lying-Down Stun (Terbaring), Squash & Stretch & Signature Weapons
 
 const StickmanPhysics = (() => {
@@ -23,6 +23,10 @@ const StickmanPhysics = (() => {
   }
 
   // Analytical 2-Bone Inverse Kinematics solver (root -> mid joint -> end effector)
+  // bendDir: +1 bends clockwise from root->target vector, -1 bends counter-clockwise.
+  // In Canvas 2D (+X right, +Y down):
+  //   - Knees bend forward using bendDir = -turnSign
+  //   - Elbows bend naturally backward/downward using bendDir = +turnSign
   function solveTwoBoneIK(rootX, rootY, targetX, targetY, len1, len2, bendDir) {
     const dx = targetX - rootX;
     const dy = targetY - rootY;
@@ -58,12 +62,15 @@ const StickmanPhysics = (() => {
     ctx.stroke();
   }
 
-  // Renders signature weapon held naturally in fighter's hand
-  function drawCharacterWeapon(ctx, weaponType, handX, handY, angle, color, secondaryColor, isAwakened) {
+  // Renders signature weapon held naturally in fighter's hand (never upside-down when facing left)
+  function drawCharacterWeapon(ctx, weaponType, handX, handY, angle, color, secondaryColor, isAwakened, turnSign = 1) {
     if (!weaponType || weaponType === "none") return;
     ctx.save();
     ctx.translate(handX, handY);
     ctx.rotate(angle);
+    if (turnSign < 0) {
+      ctx.scale(1, -1);
+    }
 
     if (weaponType === "pencil") {
       // TSC's iconic orange pencil
@@ -166,93 +173,82 @@ const StickmanPhysics = (() => {
     ctx.restore();
   }
 
-  // Character-specific natural idle arm targets (inspired by Alan Becker reference poses)
+  // Character-specific natural idle arm targets (well-proportioned so elbows bend cleanly downward/outward)
   function getSignatureIdleHands(charId, shoulder, turnSign, idleCycle) {
     const wave = Math.sin(idleCycle) * 2.2;
     const waveAlt = Math.cos(idleCycle * 0.9) * 2.0;
 
     switch (charId) {
       case "tco":
-        // Reference #8: curved outward/downward blazing fire arms
+        // Blazing fire arms held ready at sides
         return {
-          lHand: { x: shoulder.x - turnSign * 17, y: shoulder.y + 22 + wave },
-          rHand: { x: shoulder.x + turnSign * 17, y: shoulder.y + 22 - wave },
-          lBend: -turnSign,
-          rBend: turnSign,
-          weaponGripOffset: 0.15
+          lHand: { x: shoulder.x - turnSign * 18, y: shoulder.y + 28 + wave },
+          rHand: { x: shoulder.x + turnSign * 19, y: shoulder.y + 27 - wave },
+          weaponGripOffset: 0.12
         };
       case "tdl":
-        // Reference #9: rear hand poised near hip, lead arm relaxed at side/diagonal with Vira-Blade
+        // Rear hand poised near hip, lead arm relaxed forward with Vira-Blade
         return {
-          lHand: { x: shoulder.x - turnSign * 10, y: shoulder.y + 30 + wave * 0.5 },
-          rHand: { x: shoulder.x + turnSign * 15, y: shoulder.y + 22 - wave },
-          lBend: -turnSign,
-          rBend: turnSign,
-          weaponGripOffset: 0.25
+          lHand: { x: shoulder.x - turnSign * 13, y: shoulder.y + 33 + wave * 0.5 },
+          rHand: { x: shoulder.x + turnSign * 19, y: shoulder.y + 26 - wave },
+          weaponGripOffset: 0.22
         };
       case "ko":
-        // Reference #16 & Wheel: regal poised stance holding Command Staff diagonally
+        // Regal poised stance holding Command Staff diagonally
         return {
-          lHand: { x: shoulder.x - turnSign * 8, y: shoulder.y + 22 + wave * 0.6 },
-          rHand: { x: shoulder.x + turnSign * 13, y: shoulder.y + 18 - wave * 0.6 },
-          lBend: -turnSign,
-          rBend: turnSign,
-          weaponGripOffset: -0.65
+          lHand: { x: shoulder.x - turnSign * 12, y: shoulder.y + 31 + wave * 0.6 },
+          rHand: { x: shoulder.x + turnSign * 18, y: shoulder.y + 22 - wave * 0.6 },
+          weaponGripOffset: -0.62
         };
       case "green":
-        // Reference #13 & Wheel: rhythmic martial arts poise
+        // Rhythmic martial arts poise
         return {
-          lHand: { x: shoulder.x - turnSign * 11, y: shoulder.y + 26 + wave * 0.7 },
-          rHand: { x: shoulder.x + turnSign * 16, y: shoulder.y + 14 - wave },
-          lBend: -turnSign,
-          rBend: turnSign,
-          weaponGripOffset: -0.35
+          lHand: { x: shoulder.x - turnSign * 14, y: shoulder.y + 30 + wave * 0.7 },
+          rHand: { x: shoulder.x + turnSign * 21, y: shoulder.y + 18 - wave },
+          weaponGripOffset: -0.32
         };
       case "blue":
-        // Reference #11 & Wheel: graceful alchemist/archer poise
+        // Graceful alchemist/archer poise
         return {
-          lHand: { x: shoulder.x - turnSign * 15, y: shoulder.y + 24 + wave },
-          rHand: { x: shoulder.x + turnSign * 15, y: shoulder.y + 16 - wave },
-          lBend: -turnSign,
-          rBend: turnSign,
-          weaponGripOffset: 0.0
+          lHand: { x: shoulder.x - turnSign * 16, y: shoulder.y + 30 + wave },
+          rHand: { x: shoulder.x + turnSign * 19, y: shoulder.y + 21 - wave },
+          weaponGripOffset: 0.05
         };
       case "yellow":
-        // Reference #12 & Wheel: clever poised stance
+        // Clever poised stance
         return {
-          lHand: { x: shoulder.x - turnSign * 13, y: shoulder.y + 23 + wave },
-          rHand: { x: shoulder.x + turnSign * 15, y: shoulder.y + 18 - wave },
-          lBend: -turnSign,
-          rBend: turnSign,
-          weaponGripOffset: -0.25
+          lHand: { x: shoulder.x - turnSign * 15, y: shoulder.y + 30 + wave },
+          rHand: { x: shoulder.x + turnSign * 19, y: shoulder.y + 23 - wave },
+          weaponGripOffset: -0.24
         };
       case "red":
-        // Reference #14: agile martial arts ready stance
+        // Agile martial arts ready guard
         return {
-          lHand: { x: shoulder.x - turnSign * 15, y: shoulder.y + 16 + wave },
-          rHand: { x: shoulder.x + turnSign * 17, y: shoulder.y + 15 - wave },
-          lBend: -turnSign,
-          rBend: turnSign,
-          weaponGripOffset: -0.3
+          lHand: { x: shoulder.x - turnSign * 17, y: shoulder.y + 23 + wave },
+          rHand: { x: shoulder.x + turnSign * 21, y: shoulder.y + 18 - wave },
+          weaponGripOffset: -0.28
         };
       case "purple":
-        // Reference #15: balanced acrobatic stance
+        // Balanced acrobatic stance
         return {
-          lHand: { x: shoulder.x - turnSign * 13, y: shoulder.y + 21 + wave },
-          rHand: { x: shoulder.x + turnSign * 15, y: shoulder.y + 17 - wave },
-          lBend: -turnSign,
-          rBend: turnSign,
-          weaponGripOffset: -0.28
+          lHand: { x: shoulder.x - turnSign * 15, y: shoulder.y + 27 + wave },
+          rHand: { x: shoulder.x + turnSign * 20, y: shoulder.y + 20 - wave },
+          weaponGripOffset: -0.25
+        };
+      case "victim":
+      case "herobrine":
+        return {
+          lHand: { x: shoulder.x - turnSign * 15, y: shoulder.y + 30 + wave },
+          rHand: { x: shoulder.x + turnSign * 18, y: shoulder.y + 24 - wave },
+          weaponGripOffset: 0.12
         };
       case "tsc":
       default:
-        // Reference #10 & Wheel: fluid relaxed stance with natural curved arms & downward-angled pencil
+        // Fluid relaxed stance with natural curved arms & downward-angled pencil
         return {
-          lHand: { x: shoulder.x - turnSign * 14, y: shoulder.y + 23 + wave },
-          rHand: { x: shoulder.x + turnSign * 14, y: shoulder.y + 21 + waveAlt },
-          lBend: -turnSign,
-          rBend: turnSign,
-          weaponGripOffset: 0.22
+          lHand: { x: shoulder.x - turnSign * 14, y: shoulder.y + 31 + wave },
+          rHand: { x: shoulder.x + turnSign * 17, y: shoulder.y + 27 + waveAlt },
+          weaponGripOffset: 0.18
         };
     }
   }
@@ -304,21 +300,21 @@ const StickmanPhysics = (() => {
     ctx.globalAlpha = alphaOverride;
     ctx.translate(x, y);
 
-    // Ground contact shadow (widens cleanly when lying down / stunned)
+    // Ground contact shadow (widens cleanly backward when knocked down / stunned)
     if (alphaOverride >= 0.9) {
       const heightAboveGround = Math.max(0, GROUND_Y - y);
       const shadowScale = Math.max(0.45, 1 - heightAboveGround / 420);
       const shadowRx = (28 + lieProgress * 30) * shadowScale;
       ctx.fillStyle = `rgba(0, 0, 0, ${0.32 * shadowScale})`;
       ctx.beginPath();
-      ctx.ellipse(turnSign * lieProgress * 36, 2 + heightAboveGround, shadowRx, 7 * shadowScale, 0, 0, Math.PI * 2);
+      ctx.ellipse(-turnSign * lieProgress * 36, 2 + heightAboveGround, shadowRx, 7 * shadowScale, 0, 0, Math.PI * 2);
       ctx.fill();
     }
 
     // Player vs Enemy Clear Indicator Marker above stickman
     if (showIndicator && !isDead && alphaOverride >= 0.9) {
       ctx.save();
-      const badgeY = -152 + lieProgress * 78;
+      const badgeY = -148 + lieProgress * 76;
       const label = isPlayer ? "▼ YOU (P1)" : "▼ ENEMY";
       const badgeBg = isPlayer ? "rgba(14, 165, 233, 0.9)" : "rgba(244, 63, 94, 0.9)";
       ctx.font = "bold 12px Inter, sans-serif";
@@ -338,11 +334,10 @@ const StickmanPhysics = (() => {
     const invSquashX = 1 + (1 - effectiveSquashY) * 0.45;
     ctx.scale(invSquashX, effectiveSquashY);
 
-    // Smooth Knockdown / Stun Lying Down ("terbaring") & Death Collapse transform
+    // Smooth Knockdown / Stun Lying Down ("terbaring") & Death Collapse transform (falls backward onto back)
     if (lieProgress > 0.001) {
-      // Rotate ~85 degrees onto back/side and rest cleanly along the floor line
       ctx.translate(0, -lieProgress * 7);
-      ctx.rotate(turnSign * lieProgress * (Math.PI * 0.472));
+      ctx.rotate(-turnSign * lieProgress * (Math.PI * 0.472));
     }
 
     if (glowColor) {
@@ -388,67 +383,67 @@ const StickmanPhysics = (() => {
     const herobrineHover = (profile.id === "herobrine" && uprightWeight > 0.5)
       ? Math.sin(idleCycle * 0.75) * 4.5 * (1 - runBlend)
       : 0;
-    const breathe = Math.sin(idleCycle) * 2.4 * (1 - runBlend * 0.6) * uprightWeight;
-    const runBounce = Math.abs(Math.sin(walkCycle)) * 4.5 * runBlend * (1 - airBlend) * uprightWeight;
+    const breathe = Math.sin(idleCycle) * 2.2 * (1 - runBlend * 0.6) * uprightWeight;
+    const runBounce = Math.abs(Math.sin(walkCycle)) * 4.2 * runBlend * (1 - airBlend) * uprightWeight;
     const crouchOffset = (blockBlend * 6 + (attackState && attackState.subType === "down" ? 12 : 0)) * uprightWeight;
 
     const totalLean = (lean + turnSign * attackTorque - (attackState && attackState.kind === "kick" ? turnSign * 0.24 * Math.max(0, attackExt) : 0)) * uprightWeight;
 
-    // Hip / Pelvis Position
+    // Hip / Pelvis Position (athletic stance height so knees always have natural forward bend)
     const hip = {
-      x: Math.sin(idleCycle * 0.5) * 1.8 * (1 - runBlend) * uprightWeight,
-      y: -52 + breathe - runBounce + crouchOffset - herobrineHover
+      x: Math.sin(idleCycle * 0.5) * 1.6 * (1 - runBlend) * uprightWeight,
+      y: -48 + breathe - runBounce + crouchOffset - herobrineHover
     };
 
     // Shoulder Position (rotated by torso lean)
-    const torsoLen = 40;
+    const torsoLen = 39;
     const shoulder = {
       x: hip.x + Math.sin(totalLean) * torsoLen + smoothFacing * 2.0 * uprightWeight,
       y: hip.y - Math.cos(totalLean) * torsoLen
     };
 
-    // Curved Bezier Spine Control Point (creates organic S-curve instead of stiff stick!)
+    // Curved Bezier Spine Control Point (creates organic S-curve instead of stiff stick)
     const spineMid = {
       x: (hip.x + shoulder.x) * 0.5 - smoothFacing * (2.6 - attackExt * 3) * uprightWeight,
       y: (hip.y + shoulder.y) * 0.5
     };
 
-    // --- SILKY-SMOOTH HEAD TURNING (Zero snapping or chest-sinking!) ---
-    // smoothLookX glides continuously between -1 and +1; smoothLookY tilts cleanly up/down
-    const turnLift = (1 - Math.abs(smoothLookX)) * 1.4; // subtle natural neck lift mid-turn
-    const headTiltX = smoothLookX * 5.2 * uprightWeight;
-    const headTiltY = smoothLookY * 3.8 * uprightWeight - turnLift * uprightWeight;
+    // --- SILKY-SMOOTH HEAD TURNING ---
+    const turnLift = (1 - Math.abs(smoothLookX)) * 1.4;
+    const headTiltX = smoothLookX * 5.0 * uprightWeight;
+    const headTiltY = smoothLookY * 3.6 * uprightWeight - turnLift * uprightWeight;
     const neck = {
       x: shoulder.x + Math.sin(totalLean) * 6,
       y: shoulder.y - Math.cos(totalLean) * 6
     };
     const headCenter = {
       x: neck.x + headTiltX,
-      y: neck.y - 16.5 + headTiltY
+      y: neck.y - 16.0 + headTiltY
     };
 
-    // --- 2-BONE INVERSE KINEMATICS LEGS (Hip -> Knee -> Foot) ---
-    const thighLen = 27;
-    const shinLen = 27;
+    // --- 2-BONE INVERSE KINEMATICS LEGS (Hip -> Forward Knee -> Foot) ---
+    const thighLen = 26;
+    const shinLen = 26;
 
-    // Idle foot targets (natural martial arts stance with smooth facing transition)
-    let lFootTarget = { x: -smoothFacing * 14, y: -herobrineHover * 0.5 };
-    let rFootTarget = { x: smoothFacing * 16, y: -herobrineHover * 0.7 };
+    // Idle foot targets (natural athletic stance)
+    let lFootTarget = { x: -smoothFacing * 13, y: -herobrineHover * 0.5 };
+    let rFootTarget = { x: smoothFacing * 15, y: -herobrineHover * 0.7 };
 
-    // Blend in Running Stride (elliptical stride with knee lift)
+    // Blend in Running Stride (forward-aligned elliptical stride with knee lift)
     if (runBlend > 0.01 && uprightWeight > 0.05) {
       const s1 = Math.sin(walkCycle);
       const c1 = Math.cos(walkCycle);
       const s2 = Math.sin(walkCycle + Math.PI);
       const c2 = Math.cos(walkCycle + Math.PI);
+      const strideX = 27 * turnSign;
 
       const runLFoot = {
-        x: s1 * 27,
-        y: Math.min(0, -c1 * 14 - 4)
+        x: s1 * strideX,
+        y: Math.min(0, -c1 * 15 - 2)
       };
       const runRFoot = {
-        x: s2 * 27,
-        y: Math.min(0, -c2 * 14 - 4)
+        x: s2 * strideX,
+        y: Math.min(0, -c2 * 15 - 2)
       };
 
       lFootTarget.x += (runLFoot.x - lFootTarget.x) * runBlend;
@@ -460,8 +455,8 @@ const StickmanPhysics = (() => {
     // Blend in Airborne Pose (tuck knees rising, extend legs falling)
     if (airBlend > 0.01 && uprightWeight > 0.05) {
       const rising = vy < 0 ? 1 : 0;
-      const airLFoot = { x: -turnSign * (14 + rising * 4), y: -14 - rising * 10 };
-      const airRFoot = { x: turnSign * (16 - rising * 2), y: -18 - rising * 12 };
+      const airLFoot = { x: -turnSign * (13 + rising * 4), y: -14 - rising * 10 };
+      const airRFoot = { x: turnSign * (15 - rising * 2), y: -18 - rising * 12 };
       lFootTarget.x += (airLFoot.x - lFootTarget.x) * airBlend;
       lFootTarget.y += (airLFoot.y - lFootTarget.y) * airBlend;
       rFootTarget.x += (airRFoot.x - rFootTarget.x) * airBlend;
@@ -473,8 +468,8 @@ const StickmanPhysics = (() => {
       const sub = attackState.subType;
       const kickAngle = sub === "up" ? -0.82 : sub === "down" ? 0.34 : -0.14;
       const extRatio = Math.max(-0.2, attackExt);
-      const kickDist = 24 + extRatio * 34;
-      lFootTarget = { x: -turnSign * 14, y: 0 };
+      const kickDist = 24 + extRatio * 32;
+      lFootTarget = { x: -turnSign * 13, y: 0 };
       rFootTarget = {
         x: hip.x + Math.cos(kickAngle) * kickDist * turnSign,
         y: hip.y + Math.sin(kickAngle) * kickDist
@@ -491,8 +486,10 @@ const StickmanPhysics = (() => {
       rFootTarget.y += (limpRFoot.y - rFootTarget.y) * lieProgress;
     }
 
-    const leftLegIK = solveTwoBoneIK(hip.x - smoothFacing * 2, hip.y, lFootTarget.x, lFootTarget.y, thighLen, shinLen, turnSign);
-    const rightLegIK = solveTwoBoneIK(hip.x + smoothFacing * 2, hip.y, rFootTarget.x, rFootTarget.y, thighLen, shinLen, turnSign);
+    // Anatomical forward knee bend: bendDir = -turnSign
+    const kneeBendDir = -turnSign;
+    const leftLegIK = solveTwoBoneIK(hip.x - smoothFacing * 2, hip.y, lFootTarget.x, lFootTarget.y, thighLen, shinLen, kneeBendDir);
+    const rightLegIK = solveTwoBoneIK(hip.x + smoothFacing * 2, hip.y, rFootTarget.x, rFootTarget.y, thighLen, shinLen, kneeBendDir);
 
     // Draw Smooth Organic Curved Legs
     drawOrganicLimb(ctx, hip.x - smoothFacing * 2, hip.y, leftLegIK.midX, leftLegIK.midY, leftLegIK.endX, leftLegIK.endY, 0.85);
@@ -525,26 +522,32 @@ const StickmanPhysics = (() => {
       ctx.restore();
     }
 
-    // --- 2-BONE INVERSE KINEMATICS ARMS (Smooth Organic Bezier Arms, Fixed Elbow Bend!) ---
-    const upperArmLen = 21;
-    const forearmLen = 22;
+    // --- 2-BONE INVERSE KINEMATICS ARMS (Natural Downward/Backward Elbow Bend) ---
+    const upperArmLen = 20;
+    const forearmLen = 20;
 
     // Character-specific natural idle guard hands
-    const sigPose = getSignatureIdleHands(profile.id, shoulder, smoothFacing, idleCycle);
+    const sigPose = getSignatureIdleHands(profile.id, shoulder, turnSign, idleCycle);
     let lHandTarget = { x: sigPose.lHand.x, y: sigPose.lHand.y };
     let rHandTarget = { x: sigPose.rHand.x, y: sigPose.rHand.y };
 
-    // Subtle natural aim-pitch tracking on lead arm when aiming up/down (never rigid!)
+    // Subtle natural aim-pitch tracking on lead arm when aiming up/down
     if (!attackState && !isBlocking && runBlend < 0.3 && lieProgress < 0.1) {
-      rHandTarget.y += smoothLookY * 8.5;
-      rHandTarget.x += (1 - Math.abs(smoothLookY)) * smoothFacing * 2.0;
+      rHandTarget.y += smoothLookY * 8.0;
+      rHandTarget.x += (1 - Math.abs(smoothLookY)) * turnSign * 2.0;
     }
 
-    // Blend in Running Arm Counter-Swing
+    // Blend in Contralateral Running Arm Counter-Swing (opposite to legs)
     if (runBlend > 0.01 && uprightWeight > 0.05) {
-      const armSwing = Math.sin(walkCycle + Math.PI) * 19;
-      const runL = { x: shoulder.x + armSwing, y: shoulder.y + 19 - Math.abs(armSwing) * 0.22 };
-      const runR = { x: shoulder.x - armSwing, y: shoulder.y + 19 - Math.abs(armSwing) * 0.22 };
+      const s1 = Math.sin(walkCycle);
+      const s2 = Math.sin(walkCycle + Math.PI);
+      const lArmSwing = turnSign * s2 * 20;
+      const rArmSwing = turnSign * s1 * 20;
+      const lForward = Math.max(0, s2);
+      const rForward = Math.max(0, s1);
+
+      const runL = { x: shoulder.x + lArmSwing, y: shoulder.y + 24 - lForward * 9 };
+      const runR = { x: shoulder.x + rArmSwing, y: shoulder.y + 24 - rForward * 9 };
       lHandTarget.x += (runL.x - lHandTarget.x) * runBlend;
       lHandTarget.y += (runL.y - lHandTarget.y) * runBlend;
       rHandTarget.x += (runR.x - rHandTarget.x) * runBlend;
@@ -553,8 +556,8 @@ const StickmanPhysics = (() => {
 
     // Blend in Defensive Block Guard
     if (blockBlend > 0.01 && uprightWeight > 0.05) {
-      const blkL = { x: shoulder.x + turnSign * 17, y: shoulder.y - 8 };
-      const blkR = { x: shoulder.x + turnSign * 21, y: shoulder.y + 6 };
+      const blkL = { x: shoulder.x + turnSign * 17, y: shoulder.y - 6 };
+      const blkR = { x: shoulder.x + turnSign * 21, y: shoulder.y + 8 };
       lHandTarget.x += (blkL.x - lHandTarget.x) * blockBlend;
       lHandTarget.y += (blkL.y - lHandTarget.y) * blockBlend;
       rHandTarget.x += (blkR.x - rHandTarget.x) * blockBlend;
@@ -568,33 +571,34 @@ const StickmanPhysics = (() => {
       isStriking = true;
       const sub = attackState.subType;
       const pAng = sub === "up" ? -0.88 : sub === "down" ? 0.44 : smoothLookY * 0.35;
-      const reach = 20 + attackExt * 32;
+      const reach = 20 + attackExt * 30;
       rHandTarget = {
         x: shoulder.x + Math.cos(pAng) * reach * turnSign,
         y: shoulder.y + Math.sin(pAng) * reach
       };
       lHandTarget = {
         x: shoulder.x - turnSign * (13 + attackExt * 5),
-        y: shoulder.y + 16
+        y: shoulder.y + 22
       };
       strikeAngle = turnSign === 1 ? pAng : Math.PI - pAng;
     }
 
     // Relaxed sprawled arms when stunned / knocked down ("terbaring")
     if (lieProgress > 0.01) {
-      const limpLHand = { x: shoulder.x - turnSign * 12, y: shoulder.y + 28 };
-      const limpRHand = { x: shoulder.x + turnSign * 10, y: shoulder.y + 30 };
+      const limpLHand = { x: shoulder.x - turnSign * 12, y: shoulder.y + 30 };
+      const limpRHand = { x: shoulder.x + turnSign * 10, y: shoulder.y + 32 };
       lHandTarget.x += (limpLHand.x - lHandTarget.x) * lieProgress;
       lHandTarget.y += (limpLHand.y - lHandTarget.y) * lieProgress;
       rHandTarget.x += (limpRHand.x - rHandTarget.x) * lieProgress;
       rHandTarget.y += (limpRHand.y - rHandTarget.y) * lieProgress;
     }
 
-    // Anatomical elbow bend: rear arm bends backward (-turnSign), lead arm bends downward/back (+turnSign)
-    const leftArmIK = solveTwoBoneIK(shoulder.x, shoulder.y, lHandTarget.x, lHandTarget.y, upperArmLen, forearmLen, -turnSign);
-    const rightArmIK = solveTwoBoneIK(shoulder.x, shoulder.y, rHandTarget.x, rHandTarget.y, upperArmLen, forearmLen, turnSign);
+    // Anatomical elbow bend: bendDir = +turnSign bends elbows naturally backward & downward
+    const elbowBendDir = turnSign;
+    const leftArmIK = solveTwoBoneIK(shoulder.x, shoulder.y, lHandTarget.x, lHandTarget.y, upperArmLen, forearmLen, elbowBendDir);
+    const rightArmIK = solveTwoBoneIK(shoulder.x, shoulder.y, rHandTarget.x, rHandTarget.y, upperArmLen, forearmLen, elbowBendDir);
 
-    // Draw Smooth Organic Curved Arms (Zero jagged corners!)
+    // Draw Smooth Organic Curved Arms
     drawOrganicLimb(ctx, shoulder.x, shoulder.y, leftArmIK.midX, leftArmIK.midY, leftArmIK.endX, leftArmIK.endY, 0.80);
     drawOrganicLimb(ctx, shoulder.x, shoulder.y, rightArmIK.midX, rightArmIK.midY, rightArmIK.endX, rightArmIK.endY, 0.80);
 
@@ -612,7 +616,8 @@ const StickmanPhysics = (() => {
         weaponAngle,
         profile.color,
         profile.secondaryColor,
-        isAwakened
+        isAwakened,
+        turnSign
       );
     }
 
@@ -627,7 +632,7 @@ const StickmanPhysics = (() => {
       ctx.lineWidth = 7 * (1 - slashArc.prog * 0.5);
 
       const center = slashArc.kind === "kick" ? hip : shoulder;
-      const rad = slashArc.kind === "kick" ? 56 : 50;
+      const rad = slashArc.kind === "kick" ? 54 : 48;
       const baseSweep = slashArc.subType === "up" ? -0.75 : slashArc.subType === "down" ? 0.35 : -0.15;
       ctx.beginPath();
       if (turnSign === 1) {
@@ -639,7 +644,7 @@ const StickmanPhysics = (() => {
       ctx.restore();
     }
 
-    // Draw Head (Hollow Head vs Solid Head — authentic Alan Becker design!)
+    // Draw Head (Hollow Head vs Solid Head — authentic Alan Becker design)
     ctx.beginPath();
     ctx.arc(headCenter.x, headCenter.y, 15.5, 0, Math.PI * 2);
     if (profile.hollowHead) {
@@ -652,7 +657,7 @@ const StickmanPhysics = (() => {
       ctx.fill();
     }
 
-    // Eye Glows (smoothly gliding across the face during head turns!)
+    // Eye Glows (smoothly gliding across the face during head turns)
     const activeEyeColor = isAwakened && profile.awakenedEyeGlow
       ? profile.awakenedEyeGlow
       : (profile.whiteEyes ? "#ffffff" : (cosmeticId === "vira_eyes" ? "#ef4444" : profile.eyeGlow));
@@ -703,10 +708,10 @@ const StickmanPhysics = (() => {
 
     ctx.restore();
 
-    // Dizzy Orbiting Stars Visual above lying-down stunned stickman (drawn in upright world space!)
+    // Dizzy Orbiting Stars Visual above lying-down stunned stickman (drawn in upright world space)
     if (stunTimer > 0 && !isDead && alphaOverride >= 0.85) {
       ctx.save();
-      ctx.translate(x + turnSign * lieProgress * 95, y - 28 - uprightWeight * 95);
+      ctx.translate(x - turnSign * lieProgress * 92, y - 28 - uprightWeight * 92);
       ctx.fillStyle = "#facc15";
       ctx.shadowColor = "#facc15";
       ctx.shadowBlur = 8;
@@ -725,7 +730,7 @@ const StickmanPhysics = (() => {
       ctx.save();
       ctx.translate(x, y);
       const aimOriginX = smoothFacing * 4;
-      const aimOriginY = -112;
+      const aimOriginY = -108;
       ctx.strokeStyle = "rgba(56, 189, 248, 0.48)";
       ctx.setLineDash([4, 4]);
       ctx.lineWidth = 2;
@@ -761,7 +766,7 @@ const StickmanPhysics = (() => {
       this.isAwakened = false;
       this.awakenedTimer = 0;
 
-      // Grounded jump tracking (Only walk & double jump allowed!)
+      // Grounded jump tracking (Only walk & double jump allowed)
       this.onGround = true;
       this.jumpCount = 0;
       this.maxJumps = 2;
@@ -1161,7 +1166,6 @@ const StickmanPhysics = (() => {
       if (this.hitFlashTimer > 0) this.hitFlashTimer = Math.max(0, this.hitFlashTimer - dt);
 
       // --- SILKY-SMOOTH 120 FPS HEAD TURN & BODY FACING INTERPOLATION ---
-      // Smoothly glides head look direction across the neck with zero snapping or teleporting
       const headTurnAlpha = 1 - Math.exp(-10.5 * dt);
       const targetLookX = Math.cos(this.aimAngle);
       const targetLookY = Math.max(-0.65, Math.min(0.55, Math.sin(this.aimAngle)));
@@ -1259,7 +1263,6 @@ const StickmanPhysics = (() => {
       // Ground landing check + Landing Squash + Fall Stun & Arena Crack
       if (this.y >= GROUND_Y) {
         if (!this.onGround) {
-          // Impact squash upon touching ground
           const impactStrength = Math.min(1, Math.abs(this.vy) / 900);
           this.animSquashY = 1.0 - 0.22 * impactStrength;
           this.animSquashVel = -1.2 * impactStrength;
@@ -1451,7 +1454,7 @@ const StickmanPhysics = (() => {
     const profile = CHARACTERS[charId] || CHARACTERS.tsc;
     const idleCycle = timeSec * 4.0;
     const lookPitch = Math.sin(timeSec * 1.5) * 0.14;
-    const lookYaw = Math.cos(timeSec * 0.9) * 0.12 + 0.88; // gentle natural look-around without snapping
+    const lookYaw = Math.cos(timeSec * 0.9) * 0.12 + 0.88;
     const norm = Math.hypot(lookYaw, lookPitch) || 1;
     const smoothLookX = lookYaw / norm;
     const smoothLookY = lookPitch / norm;
