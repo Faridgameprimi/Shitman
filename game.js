@@ -1,861 +1,510 @@
-// game.js - Engine Pertarungan 2D Shadow Fight x Alan Becker, VFX, Training & UI Controller
-const StickmanGame = (() => {
-  const canvas = document.getElementById("battle-canvas");
+// game.js - Main Game Loop, Liquid Glass Lobby UI, Match Flow, Projectiles & HUD Updates
+(() => {
+  const canvas = document.getElementById("gameCanvas");
   const ctx = canvas.getContext("2d");
-  const FLOOR_Y = 595;
 
-  let mode = "bot"; // "bot" atau "training"
-  let botDifficulty = "normal";
-  let selectedEnemyId = "tco";
+  let gameMode = "lobby"; // 'lobby' | 'versus' | 'training'
   let player = null;
   let enemy = null;
-  let botAI = new BotAI("normal");
-
   let projectiles = [];
-  let beams = [];
   let particles = [];
-  let floatingTexts = [];
-  let turrets = [];
-  let clones = [];
+  let lastTimestamp = 0;
+  let matchEnded = false;
+  let pendingReward = { coins: 0, xp: 0, won: false };
 
-  let comboCount = 0;
-  let comboTimer = 0;
-  let screenShake = 0;
-  let matchActive = false;
-  let matchTime = 99;
-  let lastFrameTime = 0;
+  // Populate Character Select Grid
+  function renderCharacterSelect() {
+    const grid = document.getElementById("characterSelectGrid");
+    const enemySelect = document.getElementById("enemyCharSelect");
+    const stageSelect = document.getElementById("stageSelect");
+    if (!grid) return;
 
-  // Training toggles
-  let trainInfHp = true;
-  let trainInfEn = true;
-  let trainDummyAi = false;
+    const settings = GameData.getSettings();
+    const user = GameData.getCurrentUser();
+    const unlocked = user ? user.unlockedCharacters : ["tsc", "red", "blue"];
 
-  // Web Audio API procedural SFX
-  const audioCtx = typeof AudioContext !== "undefined" ? new AudioContext() : null;
-  function playSfx(type) {
-    if (!audioCtx) return;
-    if (audioCtx.state === "suspended") audioCtx.resume();
-    const osc = audioCtx.createOscillator();
-    const gain = audioCtx.createGain();
-    const now = audioCtx.currentTime;
+    if (!unlocked.includes(settings.selectedCharacter)) {
+      settings.selectedCharacter = "tsc";
+      GameData.saveSettings({ selectedCharacter: "tsc" });
+    }
 
-    if (type === "hit") {
-      osc.type = "triangle";
-      osc.frequency.setValueAtTime(160, now);
-      osc.frequency.exponentialRampToValueAtTime(45, now + 0.12);
-      gain.gain.setValueAtTime(0.22, now);
-      gain.gain.exponentialRampToValueAtTime(0.01, now + 0.12);
-      osc.start(now);
-      osc.stop(now + 0.12);
-    } else if (type === "beam") {
-      osc.type = "sawtooth";
-      osc.frequency.setValueAtTime(520, now);
-      osc.frequency.exponentialRampToValueAtTime(140, now + 0.25);
-      gain.gain.setValueAtTime(0.16, now);
-      gain.gain.exponentialRampToValueAtTime(0.01, now + 0.25);
-      osc.start(now);
-      osc.stop(now + 0.25);
-    } else if (type === "ult") {
-      osc.type = "sine";
-      osc.frequency.setValueAtTime(220, now);
-      osc.frequency.exponentialRampToValueAtTime(880, now + 0.4);
-      gain.gain.setValueAtTime(0.24, now);
-      gain.gain.exponentialRampToValueAtTime(0.01, now + 0.4);
-      osc.start(now);
-      osc.stop(now + 0.4);
+    grid.innerHTML = CHARACTER_LIST.map((ch) => {
+      const isUnlocked = unlocked.includes(ch.id);
+      const isSelected = settings.selectedCharacter === ch.id;
+      const stats = DamageSystem.getCharacterStats(ch.id);
+      return `
+        <div class="char-select-card ${isSelected ? "selected" : ""} ${!isUnlocked ? "locked" : ""}"
+             onclick="selectPlayableCharacter('${ch.id}')">
+          <div class="char-avatar-ring" style="border-color:${ch.color}; box-shadow:0 0 12px ${ch.color}66">
+            <img src="${ch.icon}" alt="${ch.shortName}" />
+          </div>
+          <div class="char-card-name">${ch.shortName}</div>
+          <div class="char-card-hp">❤️ ${stats.hp}</div>
+          ${!isUnlocked ? `<span class="lock-badge">🔒 ${ch.price}</span>` : ""}
+        </div>
+      `;
+    }).join("");
+
+    if (enemySelect) {
+      enemySelect.innerHTML = CHARACTER_LIST.map(
+        (ch) => `<option value="${ch.id}" ${ch.id === settings.enemyCharacter ? "selected" : ""}>${ch.name}</option>`
+      ).join("");
+    }
+
+    if (stageSelect) {
+      stageSelect.innerHTML = ArenaBackgrounds.STAGE_LIST.map(
+        (st) => `<option value="${st.id}" ${st.id === settings.selectedStage ? "selected" : ""}>${st.name}</option>`
+      ).join("");
     }
   }
 
-  function init() {
-    KeybindManager.init(canvas, handlePlayerAction);
-    MobileAnalogManager.init(canvas, handlePlayerAction);
-    bindUIEvents();
-    refreshAuthState();
-    requestAnimationFrame(gameLoop);
-  }
-
-  function bindUIEvents() {
-    // Login & Register
-    document.getElementById("btn-login").onclick = () => {
-      const u = document.getElementById("auth-username").value;
-      const p = document.getElementById("auth-password").value;
-      const res = DataManager.login(u, p);
-      showAuthMsg(res.message, res.ok);
-      if (res.ok) refreshAuthState();
-    };
-
-    document.getElementById("btn-register").onclick = () => {
-      const u = document.getElementById("auth-username").value;
-      const p = document.getElementById("auth-password").value;
-      const res = DataManager.register(u, p);
-      showAuthMsg(res.message, res.ok);
-      if (res.ok) refreshAuthState();
-    };
-
-    document.getElementById("btn-logout").onclick = () => {
-      DataManager.logout();
-      matchActive = false;
-      refreshAuthState();
-    };
-
-    // Navigasi Tab Main Menu
-    document.querySelectorAll("[data-nav]").forEach(btn => {
-      btn.onclick = () => {
-        const target = btn.getAttribute("data-nav");
-        document.querySelectorAll(".menu-panel").forEach(p => p.classList.add("hidden"));
-        document.getElementById("panel-" + target).classList.remove("hidden");
-        document.querySelectorAll("[data-nav]").forEach(b => b.classList.remove("active"));
-        btn.classList.add("active");
-        if (target === "shop" || target === "info") {
-          ShopManager.renderShopAndInfo(refreshMenuData);
-        }
-        if (target === "controls") {
-          renderKeybindSettings();
-        }
-      };
-    });
-
-    // Difficulty buttons
-    document.querySelectorAll("[data-diff]").forEach(btn => {
-      btn.onclick = () => {
-        botDifficulty = btn.getAttribute("data-diff");
-        document.querySelectorAll("[data-diff]").forEach(b => b.classList.remove("active"));
-        btn.classList.add("active");
-      };
-    });
-
-    // Start Fight & Training
-    document.getElementById("btn-start-fight").onclick = () => startBattle("bot");
-    document.getElementById("btn-start-training").onclick = () => startBattle("training");
-
-    // Exit battle
-    document.getElementById("btn-exit-battle").onclick = () => {
-      matchActive = false;
-      document.getElementById("battle-screen").classList.add("hidden");
-      document.getElementById("main-menu-screen").classList.remove("hidden");
-      refreshMenuData();
-    };
-
-    // Toggle Mobile Analog / PC Controls
-    document.getElementById("btn-toggle-controls").onclick = () => {
-      const isMob = MobileAnalogManager.toggle();
-      document.getElementById("btn-toggle-controls").textContent = isMob ? "📱 Kontrol: Mobile Analog" : "⌨️ Kontrol: PC Keybind";
-    };
-
-    // Training toolbar
-    document.getElementById("tr-inf-hp").onchange = e => { trainInfHp = e.target.checked; };
-    document.getElementById("tr-inf-en").onchange = e => { trainInfEn = e.target.checked; };
-    document.getElementById("tr-dummy-ai").onchange = e => { trainDummyAi = e.target.checked; };
-    document.getElementById("tr-reset").onclick = () => {
-      if (!player || !enemy) return;
-      player.hp = player.maxHp;
-      player.energy = player.maxEnergy;
-      player.x = 280;
-      enemy.hp = enemy.maxHp;
-      enemy.energy = enemy.maxEnergy;
-      enemy.x = 980;
-      comboCount = 0;
-    };
-
-    // Result modal buttons
-    document.getElementById("btn-rematch").onclick = () => {
-      document.getElementById("result-modal").classList.add("hidden");
-      startBattle(mode);
-    };
-    document.getElementById("btn-result-menu").onclick = () => {
-      document.getElementById("result-modal").classList.add("hidden");
-      document.getElementById("battle-screen").classList.add("hidden");
-      document.getElementById("main-menu-screen").classList.remove("hidden");
-      refreshMenuData();
-    };
-
-    // Developer Panel
-    document.getElementById("btn-open-dev").onclick = () => DevPanelManager.openPanel(refreshMenuData);
-    document.getElementById("btn-close-dev").onclick = () => {
-      document.getElementById("dev-modal").classList.add("hidden");
-    };
-    document.getElementById("btn-dev-login").onclick = () => {
-      const u = document.getElementById("dev-user-in").value;
-      const p = document.getElementById("dev-pass-in").value;
-      if (DevPanelManager.verifyCredentials(u, p)) {
-        DevPanelManager.openPanel(refreshMenuData);
-      } else {
-        alert("Username atau Password Developer salah!");
-      }
-    };
-    document.querySelectorAll("[data-dev-tab]").forEach(btn => {
-      btn.onclick = () => {
-        const t = btn.getAttribute("data-dev-tab");
-        document.querySelectorAll(".dev-tab-body").forEach(b => b.classList.add("hidden"));
-        document.getElementById("dev-tab-" + t).classList.remove("hidden");
-        document.querySelectorAll("[data-dev-tab]").forEach(b => b.classList.remove("active"));
-        btn.classList.add("active");
-      };
-    });
-  }
-
-  function showAuthMsg(msg, ok) {
-    const el = document.getElementById("auth-message");
-    el.textContent = msg;
-    el.style.color = ok ? "#4ade80" : "#f87171";
-  }
-
-  function refreshAuthState() {
-    const user = DataManager.getCurrentUser();
-    const authScreen = document.getElementById("auth-screen");
-    const menuScreen = document.getElementById("main-menu-screen");
-    if (!user) {
-      authScreen.classList.remove("hidden");
-      menuScreen.classList.add("hidden");
+  window.selectPlayableCharacter = (charId) => {
+    const user = GameData.getCurrentUser();
+    const unlocked = user ? user.unlockedCharacters : ["tsc", "red", "blue"];
+    if (!unlocked.includes(charId)) {
+      alert("Karakter ini masih terkunci! Kumpulkan Money dari bertarung dan beli di menu Shop.");
       return;
     }
-    authScreen.classList.add("hidden");
-    menuScreen.classList.remove("hidden");
-    refreshMenuData();
-  }
+    GameData.saveSettings({ selectedCharacter: charId });
+    renderCharacterSelect();
+  };
 
-  function refreshMenuData() {
-    const user = DataManager.getCurrentUser();
-    if (!user) return;
+  window.refreshLobbyUI = () => {
+    const user = GameData.getCurrentUser();
+    const settings = GameData.getSettings();
 
-    document.getElementById("hud-username").textContent = user.username + (user.role === "developer" ? " [DEV]" : "");
-    document.getElementById("hud-level").textContent = "Lv. " + user.level;
-    document.getElementById("hud-money").textContent = user.money.toLocaleString() + " 🪙";
-    document.getElementById("hud-unlocked").textContent = user.unlockedCharacters.length + " / 11 Karakter";
+    const guestPanel = document.getElementById("authGuestBox");
+    const profilePanel = document.getElementById("playerProfileBox");
 
-    const xpNeeded = user.level * 250;
-    const xpPct = Math.min(100, Math.round((user.xp / xpNeeded) * 100));
-    document.getElementById("hud-xp-fill").style.width = xpPct + "%";
-    document.getElementById("hud-xp-text").textContent = `${user.xp} / ${xpNeeded} XP`;
-
-    renderCharacterSelectors(user);
-    renderStageSelector();
-  }
-
-  function renderCharacterSelectors(user) {
-    const pGrid = document.getElementById("player-char-grid");
-    const eGrid = document.getElementById("enemy-char-grid");
-    if (!pGrid || !eGrid) return;
-
-    pGrid.innerHTML = Object.values(CHARACTER_ROSTER).map(ch => {
-      const unlocked = user.unlockedCharacters.includes(ch.id);
-      const selected = user.equippedCharacter === ch.id;
-      return `
-        <div class="char-tile ${selected ? "selected" : ""} ${unlocked ? "" : "locked"}" data-pick-player="${ch.id}">
-          <img src="${ch.portrait}" alt="${ch.name}">
-          <div class="char-tile-name">${ch.shortName}</div>
-          ${unlocked ? "" : `<div class="lock-badge">🔒 ${ch.price}</div>`}
-        </div>
-      `;
-    }).join("");
-
-    pGrid.querySelectorAll("[data-pick-player]").forEach(tile => {
-      tile.onclick = () => {
-        const cid = tile.getAttribute("data-pick-player");
-        if (!user.unlockedCharacters.includes(cid)) {
-          alert("Karakter terkunci! Kumpulkan koin dari bertarung lalu beli di Toko Stickman.");
-          return;
-        }
-        DataManager.updateCurrentUser(u => { u.equippedCharacter = cid; });
-        refreshMenuData();
-      };
-    });
-
-    eGrid.innerHTML = Object.values(CHARACTER_ROSTER).map(ch => {
-      const selected = selectedEnemyId === ch.id;
-      return `
-        <div class="char-tile ${selected ? "selected-enemy" : ""}" data-pick-enemy="${ch.id}">
-          <img src="${ch.portrait}" alt="${ch.name}">
-          <div class="char-tile-name">${ch.shortName}</div>
-        </div>
-      `;
-    }).join("");
-
-    eGrid.querySelectorAll("[data-pick-enemy]").forEach(tile => {
-      tile.onclick = () => {
-        selectedEnemyId = tile.getAttribute("data-pick-enemy");
-        refreshMenuData();
-      };
-    });
-
-    // Tampilkan preview karakter terpilih
-    const activeChar = CHARACTER_ROSTER[user.equippedCharacter] || CHARACTER_ROSTER.tsc;
-    const activeStats = DamageManager.getStats(activeChar.id);
-    document.getElementById("selected-char-preview").innerHTML = `
-      <img src="${activeChar.portrait}" alt="${activeChar.name}">
-      <div>
-        <h3>${activeChar.name}</h3>
-        <p>${activeChar.title} • ❤️ ${activeStats.hp} HP | ⚡ ${activeStats.maxEnergy} EN</p>
-        <div class="skill-tags">${activeChar.allSkillsList.map(s => `<span>${s}</span>`).join("")}</div>
-      </div>
-    `;
-  }
-
-  function renderStageSelector() {
-    const row = document.getElementById("stage-selector-row");
-    if (!row) return;
-    const cur = BackgroundManager.getSelectedStage();
-    row.innerHTML = BackgroundManager.getStages().map(st => `
-      <div class="stage-pill ${st.id === cur.id ? "active" : ""}" data-stage="${st.id}">
-        <img src="${st.image}" alt="${st.name}">
-        <span>${st.name}</span>
-      </div>
-    `).join("");
-    row.querySelectorAll("[data-stage]").forEach(el => {
-      el.onclick = () => {
-        BackgroundManager.setSelectedStage(el.getAttribute("data-stage"));
-        renderStageSelector();
-      };
-    });
-  }
-
-  function renderKeybindSettings() {
-    const list = document.getElementById("keybind-settings-list");
-    if (!list) return;
-    const binds = KeybindManager.getBinds();
-    const labels = {
-      left: "Jalan Kiri", right: "Jalan Kanan", jump: "Lompat / Terbang",
-      block: "Tangkis (Block)", attack: "Serangan Dasar (Basic)", heavy: "Serangan Berat (Heavy)",
-      s1: "Skill 1", s2: "Skill 2", s3: "Skill 3", s4: "Skill 4", ult: "Ultimate Skill"
-    };
-    list.innerHTML = Object.keys(labels).map(act => `
-      <div class="keybind-row">
-        <span>${labels[act]}</span>
-        <button class="btn-secondary small" data-rebind="${act}">${KeybindManager.formatKeyCode(binds[act])}</button>
-      </div>
-    `).join("");
-
-    list.querySelectorAll("[data-rebind]").forEach(btn => {
-      btn.onclick = () => {
-        const act = btn.getAttribute("data-rebind");
-        btn.textContent = "Tekan tombol...";
-        const listener = e => {
-          e.preventDefault();
-          KeybindManager.setBind(act, e.code);
-          window.removeEventListener("keydown", listener);
-          renderKeybindSettings();
-        };
-        window.addEventListener("keydown", listener);
-      };
-    });
-  }
-
-  function startBattle(battleMode) {
-    const user = DataManager.getCurrentUser();
-    if (!user) return;
-    mode = battleMode;
-
-    const pCharId = user.equippedCharacter || "tsc";
-    player = new StickmanFighter(pCharId, 280, FLOOR_Y, 1, true, user.equippedCosmetic);
-    enemy = new StickmanFighter(selectedEnemyId, 980, FLOOR_Y, -1, false, null);
-
-    botAI.setDifficulty(botDifficulty);
-    projectiles = [];
-    beams = [];
-    particles = [];
-    floatingTexts = [];
-    turrets = [];
-    clones = [];
-    comboCount = 0;
-    matchTime = 99;
-    matchActive = true;
-
-    document.getElementById("main-menu-screen").classList.add("hidden");
-    document.getElementById("battle-screen").classList.remove("hidden");
-    document.getElementById("training-toolbar").classList.toggle("hidden", mode !== "training");
-
-    document.getElementById("p1-hud-name").textContent = `${user.username} (${player.meta.shortName})`;
-    document.getElementById("p2-hud-name").textContent = mode === "training"
-      ? `TRAINING DUMMY (${enemy.meta.shortName})`
-      : `BOT [${botDifficulty.toUpperCase()}] (${enemy.meta.shortName})`;
-
-    setupBattleSkillBar();
-  }
-
-  function setupBattleSkillBar() {
-    const bar = document.getElementById("pc-skill-bar");
-    const binds = KeybindManager.getBinds();
-    if (!bar || !player) return;
-
-    bar.innerHTML = player.meta.skills.map((sk, idx) => {
-      const keyLabel = KeybindManager.formatKeyCode(binds[sk.key] || String(idx + 1));
-      return `
-        <div class="hud-skill-slot" id="hud-slot-${sk.key}" onclick="StickmanGame.triggerSkillFromUI('${sk.key}')">
-          <img src="${sk.icon}" alt="${sk.name}">
-          <span class="key-cap">${keyLabel}</span>
-          <span class="sk-name">${sk.name}</span>
-          <div class="cd-overlay" id="cd-ov-${sk.key}"></div>
-        </div>
-      `;
-    }).join("");
-  }
-
-  function handlePlayerAction(action) {
-    if (!matchActive || !player || player.hp <= 0 || player.stunTimer > 0) return;
-    if (action === "jump") player.jumpOrFly();
-    else if (action === "attack") basicAttack(player);
-    else if (action === "heavy") heavyAttack(player);
-    else if (["s1", "s2", "s3", "s4", "ult"].includes(action)) useSkill(player, action);
-  }
-
-  function basicAttack(attacker) {
-    if (attacker.isAttacking()) return;
-    attacker.triggerAction("attack", 0.22);
-    const target = attacker === player ? enemy : player;
-    const reach = attacker.meta.weapon === "command_staff" ? 118 : 88;
-    const dist = Math.abs(target.x - attacker.x);
-    if (dist <= reach && Math.abs(target.y - attacker.y) < 85 && Math.sign(target.x - attacker.x) === attacker.facing) {
-      const dmg = attacker.stats.basicDamage * (attacker.awakenedTimer > 0 ? 1.4 : 1);
-      dealDamage(attacker, target, dmg, attacker.meta.glowColor);
-    }
-  }
-
-  function heavyAttack(attacker) {
-    if (attacker.isAttacking()) return;
-    attacker.triggerAction("heavy", 0.34);
-    attacker.vx += attacker.facing * 5.5;
-    const target = attacker === player ? enemy : player;
-    const reach = attacker.meta.weapon === "command_staff" ? 132 : 102;
-    const dist = Math.abs(target.x - attacker.x);
-    if (dist <= reach && Math.abs(target.y - attacker.y) < 95 && Math.sign(target.x - attacker.x) === attacker.facing) {
-      const dmg = attacker.stats.heavyDamage * (attacker.awakenedTimer > 0 ? 1.45 : 1);
-      dealDamage(attacker, target, dmg, attacker.meta.glowColor, true);
-    }
-  }
-
-  function useSkill(attacker, key) {
-    const skDef = attacker.meta.skills.find(s => s.key === key);
-    const skStat = attacker.stats.skills[key];
-    if (!skDef || !skStat) return;
-    if (attacker.cooldowns[key] > 0 || attacker.energy < skStat.energy) return;
-
-    attacker.energy -= skStat.energy;
-    attacker.cooldowns[key] = skStat.cooldown;
-    attacker.triggerAction("skill", 0.35);
-
-    const target = attacker === player ? enemy : player;
-    const head = attacker.getHeadPosition();
-    const angle = attacker.aimAngle;
-    const mult = attacker.awakenedTimer > 0 ? 1.45 : 1.0;
-    const finalDmg = Math.round(skStat.damage * mult);
-
-    if (skDef.type === "projectile" || skDef.type === "stun_projectile") {
-      playSfx("beam");
-      projectiles.push({
-        owner: attacker,
-        x: head.x + Math.cos(angle) * 26,
-        y: head.y + Math.sin(angle) * 26,
-        vx: Math.cos(angle) * 14.5,
-        vy: Math.sin(angle) * 14.5,
-        radius: key === "s2" ? 16 : 12,
-        color: skDef.color,
-        damage: finalDmg,
-        stun: skDef.type === "stun_projectile" ? 1.3 : 0,
-        life: 2.2
-      });
-    } else if (skDef.type === "beam") {
-      playSfx("beam");
-      beams.push({
-        owner: attacker,
-        x1: head.x,
-        y1: head.y,
-        angle,
-        length: 850,
-        color: skDef.color,
-        timer: 0.28
-      });
-      // Cek tabrakan garis sinar dengan musuh
-      const tHead = target.getHeadPosition();
-      const dx = tHead.x - head.x;
-      const dy = tHead.y - head.y;
-      const projDist = dx * Math.cos(angle) + dy * Math.sin(angle);
-      const perpDist = Math.abs(-dx * Math.sin(angle) + dy * Math.cos(angle));
-      if (projDist > 0 && projDist < 850 && perpDist < 58) {
-        dealDamage(attacker, target, finalDmg, skDef.color, true);
-      }
-    } else if (skDef.type === "dash_strike") {
-      playSfx("hit");
-      attacker.vx = attacker.facing * 24;
-      attacker.invulnTimer = 0.28;
-      spawnParticles(attacker.x, attacker.y - 50, skDef.color, 18);
-      if (Math.abs(target.x - attacker.x) < 220) {
-        dealDamage(attacker, target, finalDmg, skDef.color, true);
-      }
-    } else if (skDef.type === "teleport") {
-      playSfx("beam");
-      spawnParticles(attacker.x, attacker.y - 50, skDef.color, 20);
-      attacker.x = Math.max(60, Math.min(canvas.width - 60, target.x - target.facing * 65));
-      attacker.y = target.y;
-      attacker.facing = Math.sign(target.x - attacker.x) || 1;
-      spawnParticles(attacker.x, attacker.y - 50, skDef.color, 20);
-      dealDamage(attacker, target, finalDmg, skDef.color, true);
-    } else if (skDef.type === "slam" || skDef.type === "wave") {
-      playSfx("hit");
-      screenShake = 8;
-      spawnParticles(attacker.x + attacker.facing * 50, FLOOR_Y - 10, skDef.color, 22);
-      if (Math.abs(target.x - attacker.x) < 190 && Math.abs(target.y - attacker.y) < 110) {
-        dealDamage(attacker, target, finalDmg, skDef.color, true);
-      }
-    } else if (skDef.type === "awaken_ult") {
-      playSfx("ult");
-      screenShake = 14;
-      attacker.awakenedTimer = 10.0;
-      attacker.hp = Math.min(attacker.maxHp, attacker.hp + attacker.maxHp * 0.22);
-      spawnParticles(attacker.x, attacker.y - 55, skDef.color, 36);
-      floatingTexts.push({ x: attacker.x, y: attacker.y - 125, text: "AWAKENED!", color: skDef.color, life: 1.3 });
-      if (Math.abs(target.x - attacker.x) < 260) {
-        dealDamage(attacker, target, finalDmg, skDef.color, true);
-      }
-    } else if (skDef.type === "nova_ult") {
-      playSfx("ult");
-      screenShake = 16;
-      spawnParticles(target.x, target.y - 50, skDef.color, 45);
-      if (Math.abs(target.x - attacker.x) < 420) {
-        dealDamage(attacker, target, finalDmg, skDef.color, true);
-      }
-    } else if (skDef.type === "turret") {
-      playSfx("beam");
-      turrets.push({
-        owner: attacker,
-        x: attacker.x + attacker.facing * 45,
-        y: FLOOR_Y - 26,
-        color: skDef.color,
-        damage: Math.round(finalDmg * 0.35),
-        fireTimer: 0.4,
-        life: 6.5
-      });
-    } else if (skDef.type === "clone_rush") {
-      playSfx("hit");
-      clones.push({
-        owner: attacker,
-        x: attacker.x + attacker.facing * 30,
-        y: attacker.y,
-        vx: attacker.facing * 12,
-        color: skDef.color,
-        damage: finalDmg,
-        life: 1.4
-      });
-    } else if (skDef.type === "heal_buff" || skDef.type === "counter_shield") {
-      playSfx("ult");
-      attacker.hp = Math.min(attacker.maxHp, attacker.hp + finalDmg * 2.2);
-      attacker.buffTimer = 6.0;
-      spawnParticles(attacker.x, attacker.y - 55, skDef.color, 24);
-      floatingTexts.push({ x: attacker.x, y: attacker.y - 120, text: "+" + Math.round(finalDmg * 2.2) + " HP", color: "#4ade80", life: 1.2 });
-    }
-  }
-
-  function dealDamage(attacker, target, rawDmg, color, knockback = false) {
-    if (target.invulnTimer > 0 || target.hp <= 0) return;
-
-    let dmg = rawDmg * (1 - target.stats.defense);
-    if (target.isBlocking) {
-      dmg *= 0.25;
-      floatingTexts.push({ x: target.x, y: target.y - 110, text: "BLOCK!", color: "#38bdf8", life: 0.8 });
+    if (user) {
+      if (guestPanel) guestPanel.style.display = "none";
+      if (profilePanel) profilePanel.style.display = "flex";
+      document.getElementById("hudPlayerName").textContent = user.username;
+      document.getElementById("hudPlayerLevel").textContent = "Lv. " + user.level;
+      document.getElementById("hudPlayerMoney").textContent = user.money + " 💰";
+      document.getElementById("hudPlayerUnlocks").textContent = user.unlockedCharacters.length + "/11 Stickmen";
     } else {
-      target.hitFlashTimer = 0.14;
-      if (knockback) {
-        target.vx += (Math.sign(target.x - attacker.x) || 1) * 9;
-        target.vy = -4.5;
-        target.onGround = false;
+      if (guestPanel) guestPanel.style.display = "flex";
+      if (profilePanel) profilePanel.style.display = "none";
+    }
+
+    // Update Mobile Aim Mode label
+    const aimModeLabel = document.getElementById("aimModeToggleText");
+    if (aimModeLabel) {
+      aimModeLabel.textContent = settings.mobileDualAnalog ? "2 Analog (Manual Aim)" : "1 Analog (Auto-Aim)";
+    }
+    const hudAimToggle = document.getElementById("hudAimModeBtn");
+    if (hudAimToggle) {
+      hudAimToggle.textContent = settings.mobileDualAnalog ? "AIM: 2-ANALOG" : "AIM: AUTO";
+    }
+
+    renderCharacterSelect();
+    StickmanShop.renderShopUI();
+  };
+
+  // Start Match (Versus Bot or Training)
+  window.startMatch = (mode) => {
+    const settings = GameData.getSettings();
+    const user = GameData.getCurrentUser();
+    const cosmetic = user ? user.equippedCosmetic : "none";
+
+    gameMode = mode; // 'versus' | 'training'
+    matchEnded = false;
+    projectiles = [];
+    particles = [];
+
+    const stageId = mode === "training" ? "training_dojo" : settings.selectedStage;
+    ArenaBackgrounds.setStage(stageId);
+    ArenaBackgrounds.clearCracks();
+
+    player = new StickmanPhysics.Fighter(settings.selectedCharacter, 460, 1, true, cosmetic);
+    enemy = new StickmanPhysics.Fighter(settings.enemyCharacter, 1140, -1, false, "none");
+
+    FightBot.reset();
+    FightCamera.reset(StickmanPhysics.WORLD_WIDTH, StickmanPhysics.GROUND_Y);
+
+    // Update HUD names & skill labels
+    document.getElementById("fightP1Name").textContent = (user ? user.username : "P1") + " (" + player.profile.shortName + ")";
+    document.getElementById("fightP2Name").textContent = (mode === "training" ? "TRAINING DUMMY" : "BOT (" + settings.botDifficulty.toUpperCase() + ")") + " - " + enemy.profile.shortName;
+
+    updateSkillButtonLabels();
+
+    document.getElementById("lobbyScreen").style.display = "none";
+    document.getElementById("fightScreen").style.display = "block";
+    document.getElementById("matchEndModal").style.display = "none";
+    document.getElementById("trainingControlsBar").style.display = mode === "training" ? "flex" : "none";
+
+    PCKeybinds.setEnabled(true);
+    SoundFX.startMusic();
+  };
+
+  window.returnToLobby = () => {
+    gameMode = "lobby";
+    PCKeybinds.setEnabled(false);
+    SoundFX.stopMusic();
+    document.getElementById("fightScreen").style.display = "none";
+    document.getElementById("lobbyScreen").style.display = "flex";
+    window.refreshLobbyUI();
+  };
+
+  window.claimMatchReward = () => {
+    if (pendingReward.coins > 0 || pendingReward.xp > 0) {
+      const user = GameData.getCurrentUser();
+      if (user) {
+        GameData.addMatchReward(pendingReward.coins, pendingReward.xp, pendingReward.won);
+      }
+      pendingReward = { coins: 0, xp: 0, won: false };
+    }
+    window.returnToLobby();
+  };
+
+  window.toggleMobileAimMode = () => {
+    const s = GameData.getSettings();
+    GameData.saveSettings({ mobileDualAnalog: !s.mobileDualAnalog });
+    window.refreshLobbyUI();
+  };
+
+  function updateSkillButtonLabels() {
+    if (!player) return;
+    const map = [
+      { id: "pcSkillBasicName", mId: "mBtnBasicName", name: player.profile.basicSkill.name },
+      { id: "pcSkill1Name", mId: "mBtnS1Name", name: player.profile.skills[0].name },
+      { id: "pcSkill2Name", mId: "mBtnS2Name", name: player.profile.skills[1].name },
+      { id: "pcSkill3Name", mId: "mBtnS3Name", name: player.profile.skills[2].name },
+      { id: "pcSkill4Name", mId: "mBtnS4Name", name: player.profile.skills[3].name }
+    ];
+    map.forEach((item) => {
+      const el1 = document.getElementById(item.id);
+      const el2 = document.getElementById(item.mId);
+      if (el1) el1.textContent = item.name;
+      if (el2) el2.textContent = item.name.split(" ")[0];
+    });
+  }
+
+  function updateFightHUD() {
+    if (!player || !enemy) return;
+
+    // HP & Awakening Bars
+    document.getElementById("p1HpBar").style.width = Math.max(0, (player.hp / player.maxHp) * 100) + "%";
+    document.getElementById("p1HpText").textContent = `${Math.ceil(player.hp)} / ${player.maxHp}`;
+    document.getElementById("p1AwakenBar").style.width = (player.isAwakened ? 100 : player.awakeningGauge) + "%";
+
+    document.getElementById("p2HpBar").style.width = Math.max(0, (enemy.hp / enemy.maxHp) * 100) + "%";
+    document.getElementById("p2HpText").textContent = `${Math.ceil(enemy.hp)} / ${enemy.maxHp}`;
+    document.getElementById("p2AwakenBar").style.width = (enemy.isAwakened ? 100 : enemy.awakeningGauge) + "%";
+
+    // Cooldown timers in seconds on every skill button
+    const slots = ["basic", "s1", "s2", "s3", "s4"];
+    slots.forEach((slot) => {
+      const rem = player.cooldowns[slot];
+      const text = rem > 0 ? rem.toFixed(1) + "s" : "READY";
+      const pcCd = document.getElementById("pcCd_" + slot);
+      const mobCd = document.getElementById("mobCd_" + slot);
+      if (pcCd) pcCd.textContent = text;
+      if (mobCd) mobCd.textContent = rem > 0 ? rem.toFixed(1) + "s" : "";
+    });
+
+    // Awaken button ready highlight
+    const awakenReady = player.awakeningGauge >= 100 && !player.isAwakened;
+    const pcAwk = document.getElementById("pcAwakenPill");
+    const mAwk = document.getElementById("mBtnAwaken");
+    if (pcAwk) pcAwk.classList.toggle("ready-pulse", awakenReady);
+    if (mAwk) mAwk.classList.toggle("ready-pulse", awakenReady);
+  }
+
+  function updateProjectilesAndParticles(dt) {
+    // Update projectiles & beams
+    for (let i = projectiles.length - 1; i >= 0; i--) {
+      const p = projectiles[i];
+      p.life -= dt;
+      if (p.life <= 0) {
+        projectiles.splice(i, 1);
+        continue;
+      }
+
+      const target = p.owner === player ? enemy : player;
+
+      if (p.isBeam) {
+        if (!p.hitDone && target && !target.isDead) {
+          // Point-to-segment distance check for beam
+          const ex = p.x + Math.cos(p.angle) * p.length;
+          const ey = p.y + Math.sin(p.angle) * p.length;
+          const tx = target.x;
+          const ty = target.y - 65;
+
+          const l2 = (ex - p.x) ** 2 + (ey - p.y) ** 2;
+          let t = ((tx - p.x) * (ex - p.x) + (ty - p.y) * (ey - p.y)) / l2;
+          t = Math.max(0, Math.min(1, t));
+          const projX = p.x + t * (ex - p.x);
+          const projY = p.y + t * (ey - p.y);
+          const dist = Math.hypot(tx - projX, ty - projY);
+
+          if (dist <= p.width + 24) {
+            p.hitDone = true;
+            const kbDir = Math.cos(p.angle) >= 0 ? 1 : -1;
+            target.receiveHit(p.damage, kbDir * p.knockback, p.knockdown, p.owner, particles);
+          }
+        }
+        continue;
+      }
+
+      p.x += p.vx * dt;
+      p.y += p.vy * dt;
+
+      // Trail particle
+      particles.push({
+        x: p.x,
+        y: p.y,
+        vx: (Math.random() - 0.5) * 40,
+        vy: (Math.random() - 0.5) * 40,
+        life: 0.22,
+        maxLife: 0.22,
+        size: p.radius * 0.45,
+        color: p.color
+      });
+
+      // Hit target check
+      if (target && !target.isDead) {
+        const dist = Math.hypot(target.x - p.x, (target.y - 65) - p.y);
+        if (dist <= p.radius + 26) {
+          const kbDir = p.vx >= 0 ? 1 : -1;
+          target.receiveHit(p.damage, kbDir * p.knockback, p.knockdown, p.owner, particles);
+          projectiles.splice(i, 1);
+          continue;
+        }
+      }
+
+      // Ground impact crack
+      if (p.y >= StickmanPhysics.GROUND_Y) {
+        ArenaBackgrounds.addCrack(p.x, 0.8);
+        projectiles.splice(i, 1);
       }
     }
 
-    dmg = Math.max(4, Math.round(dmg));
-    target.hp = Math.max(0, target.hp - dmg);
-    attacker.energy = Math.min(attacker.maxEnergy, attacker.energy + 6);
-    playSfx("hit");
-
-    spawnParticles(target.x, target.y - 55, color, 12);
-    floatingTexts.push({ x: target.x, y: target.y - 95, text: "-" + dmg, color: "#facc15", life: 0.95 });
-
-    if (attacker === player) {
-      comboCount += 1;
-      comboTimer = 2.4;
-      const comboEl = document.getElementById("combo-banner");
-      if (comboEl && comboCount >= 2) {
-        comboEl.textContent = `${comboCount} HIT COMBO!`;
-        comboEl.classList.remove("hidden");
+    // Update particles
+    for (let i = particles.length - 1; i >= 0; i--) {
+      const pt = particles[i];
+      pt.life -= dt;
+      if (pt.life <= 0) {
+        particles.splice(i, 1);
+        continue;
       }
+      pt.x += pt.vx * dt;
+      pt.y += pt.vy * dt;
     }
   }
 
-  function spawnParticles(x, y, color, count) {
-    for (let i = 0; i < count; i++) {
-      const a = Math.random() * Math.PI * 2;
-      const spd = 2 + Math.random() * 7;
-      particles.push({
-        x, y,
-        vx: Math.cos(a) * spd,
-        vy: Math.sin(a) * spd - 2,
-        color,
-        size: 2.5 + Math.random() * 4,
-        life: 0.4 + Math.random() * 0.4
-      });
+  function drawProjectilesAndParticles(ctx) {
+    projectiles.forEach((p) => {
+      ctx.save();
+      if (p.isBeam) {
+        const alpha = Math.min(1, p.life * 4);
+        ctx.globalAlpha = alpha;
+        ctx.strokeStyle = p.color;
+        ctx.shadowColor = p.color;
+        ctx.shadowBlur = 24;
+        ctx.lineWidth = p.width;
+        ctx.lineCap = "round";
+        ctx.beginPath();
+        ctx.moveTo(p.x, p.y);
+        ctx.lineTo(p.x + Math.cos(p.angle) * p.length, p.y + Math.sin(p.angle) * p.length);
+        ctx.stroke();
+
+        ctx.strokeStyle = "#ffffff";
+        ctx.lineWidth = p.width * 0.4;
+        ctx.stroke();
+      } else {
+        ctx.shadowColor = p.color;
+        ctx.shadowBlur = 16;
+        ctx.fillStyle = p.color;
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, p.radius, 0, Math.PI * 2);
+        ctx.fill();
+
+        if (p.icon && p.icon.complete && p.icon.naturalWidth > 0) {
+          ctx.drawImage(p.icon, p.x - p.radius, p.y - p.radius, p.radius * 2, p.radius * 2);
+        }
+      }
+      ctx.restore();
+    });
+
+    particles.forEach((pt) => {
+      ctx.save();
+      ctx.globalAlpha = Math.max(0, pt.life / pt.maxLife);
+      ctx.fillStyle = pt.color;
+      ctx.beginPath();
+      ctx.arc(pt.x, pt.y, pt.size, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    });
+  }
+
+  function checkMatchOutcome() {
+    if (matchEnded || gameMode === "lobby") return;
+
+    if (gameMode === "training") {
+      // Auto-revive in Training Mode so player can practice endlessly
+      if (enemy.isDead && enemy.deathAnimProgress >= 1) {
+        enemy.hp = enemy.maxHp;
+        enemy.isDead = false;
+        enemy.stunTimer = 0;
+      }
+      if (player.isDead && player.deathAnimProgress >= 1) {
+        player.hp = player.maxHp;
+        player.isDead = false;
+        player.stunTimer = 0;
+      }
+      return;
+    }
+
+    if ((player.isDead && player.deathAnimProgress >= 0.95) || (enemy.isDead && enemy.deathAnimProgress >= 0.95)) {
+      matchEnded = true;
+      const playerWon = enemy.isDead && !player.isDead;
+      const settings = GameData.getSettings();
+      const diffMult = { easy: 1, normal: 1.5, hard: 2.2, impossible: 3.2 }[settings.botDifficulty] || 1;
+
+      const coins = playerWon ? Math.round(180 * diffMult) : 35;
+      const xp = playerWon ? Math.round(120 * diffMult) : 25;
+      pendingReward = { coins, xp, won: playerWon };
+
+      const modal = document.getElementById("matchEndModal");
+      const title = document.getElementById("matchEndTitle");
+      const desc = document.getElementById("matchEndDesc");
+      const claimBtn = document.getElementById("claimRewardBtn");
+      const retryBtn = document.getElementById("tryAgainBtn");
+
+      modal.style.display = "flex";
+      if (playerWon) {
+        title.textContent = "🏆 VICTORY!";
+        title.style.color = "#4ade80";
+        desc.textContent = `Kamu mengalahkan ${enemy.profile.name}! Hadiah: +${coins} Money & +${xp} XP.`;
+        claimBtn.style.display = "inline-flex";
+        retryBtn.style.display = "none";
+      } else {
+        title.textContent = "💀 DEFEAT!";
+        title.style.color = "#fb7185";
+        desc.textContent = `Kamu dikalahkan oleh ${enemy.profile.name}. Hadiah hiburan: +${coins} Money.`;
+        claimBtn.style.display = "none";
+        retryBtn.style.display = "inline-flex";
+      }
     }
   }
 
   function gameLoop(timestamp) {
-    const dt = Math.min(0.05, (timestamp - lastFrameTime) / 1000 || 0.016);
-    lastFrameTime = timestamp;
+    const dt = Math.min(0.05, (timestamp - lastTimestamp) / 1000 || 0.016);
+    lastTimestamp = timestamp;
 
-    if (matchActive && player && enemy) {
-      updateBattle(dt, timestamp / 1000);
-      renderBattle(timestamp / 1000);
+    if (gameMode !== "lobby" && player && enemy) {
+      PCKeybinds.update(player, canvas);
+      MobileAnalog.update(player, enemy);
+      FightBot.update(dt, enemy, player, projectiles, particles, gameMode === "training", GameData.getSettings().botDifficulty);
+
+      player.update(dt, enemy, particles);
+      enemy.update(dt, player, particles);
+      updateProjectilesAndParticles(dt);
+      ArenaBackgrounds.update(dt);
+      FightCamera.update(dt, player, enemy, canvas.width, canvas.height, StickmanPhysics.WORLD_WIDTH, StickmanPhysics.GROUND_Y);
+
+      // Render Scene
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      ctx.save();
+      FightCamera.applyTransform(ctx, canvas.width, canvas.height);
+      ArenaBackgrounds.draw(ctx, StickmanPhysics.WORLD_WIDTH, 720, StickmanPhysics.GROUND_Y);
+      enemy.draw(ctx);
+      player.draw(ctx);
+      drawProjectilesAndParticles(ctx);
+      ctx.restore();
+
+      updateFightHUD();
+      checkMatchOutcome();
     }
+
     requestAnimationFrame(gameLoop);
   }
 
-  function updateBattle(dt, timeSec) {
-    MobileAnalogManager.tick();
-
-    // Training mode infinite toggles
-    if (mode === "training") {
-      if (trainInfHp) {
-        player.hp = player.maxHp;
-        enemy.hp = enemy.maxHp;
-      }
-      if (trainInfEn) {
-        player.energy = player.maxEnergy;
-      }
-    } else {
-      matchTime = Math.max(0, matchTime - dt);
-      document.getElementById("match-timer").textContent = Math.ceil(matchTime);
-    }
-
-    // Input Player (Keybind PC + Mobile Analog digabung bersih)
-    const kbMove = KeybindManager.getMovementState();
-    const mobState = MobileAnalogManager.getState();
-    const moveX = Math.abs(mobState.moveX) > 0 ? mobState.moveX : kbMove.moveX;
-    player.isBlocking = kbMove.blocking || mobState.blocking;
-
-    if (!player.isBlocking && player.stunTimer <= 0) {
-      const spd = player.stats.speed * (player.awakenedTimer > 0 ? 1.25 : 1.0);
-      player.vx += moveX * spd * 0.28;
-    }
-
-    // Arahkan kepala Player ke Mouse (PC) atau Touch Screen (Mobile)
-    if (MobileAnalogManager.isEnabled() && mobState.touchAim.active) {
-      player.aimHeadAt(mobState.touchAim.x, mobState.touchAim.y);
-    } else {
-      const mAim = KeybindManager.getMouseAim();
-      player.aimHeadAt(mAim.x, mAim.y);
-    }
-
-    // Bot AI (aktif di mode VS Bot, atau jika diaktifkan di Training)
-    if (mode === "bot" || trainDummyAi) {
-      botAI.update(dt, enemy, player, projectiles, { useSkill, basicAttack, heavyAttack });
-    } else {
-      const eHead = enemy.getHeadPosition();
-      enemy.facing = Math.sign(player.x - enemy.x) || -1;
-      enemy.aimHeadAt(player.x, eHead.y);
-    }
-
-    player.update(dt, canvas.width);
-    enemy.update(dt, canvas.width);
-
-    // Update projectiles
-    for (let i = projectiles.length - 1; i >= 0; i--) {
-      const p = projectiles[i];
-      p.x += p.vx;
-      p.y += p.vy;
-      p.life -= dt;
-      const target = p.owner === player ? enemy : player;
-      if (Math.hypot(p.x - target.x, p.y - (target.y - 52)) < p.radius + 32) {
-        dealDamage(p.owner, target, p.damage, p.color, true);
-        if (p.stun > 0) target.stunTimer = p.stun;
-        projectiles.splice(i, 1);
-        continue;
-      }
-      if (p.life <= 0 || p.x < 0 || p.x > canvas.width || p.y > FLOOR_Y) {
-        projectiles.splice(i, 1);
-      }
-    }
-
-    // Update turrets (Yellow's Technology Creation)
-    for (let i = turrets.length - 1; i >= 0; i--) {
-      const t = turrets[i];
-      t.life -= dt;
-      t.fireTimer -= dt;
-      if (t.fireTimer <= 0) {
-        t.fireTimer = 0.85;
-        const target = t.owner === player ? enemy : player;
-        const ang = Math.atan2((target.y - 50) - t.y, target.x - t.x);
-        projectiles.push({
-          owner: t.owner, x: t.x, y: t.y - 10,
-          vx: Math.cos(ang) * 12, vy: Math.sin(ang) * 12,
-          radius: 8, color: t.color, damage: t.damage, stun: 0, life: 1.8
-        });
-      }
-      if (t.life <= 0) turrets.splice(i, 1);
-    }
-
-    // Update clones / summoned animals
-    for (let i = clones.length - 1; i >= 0; i--) {
-      const c = clones[i];
-      c.x += c.vx;
-      c.life -= dt;
-      const target = c.owner === player ? enemy : player;
-      if (Math.abs(c.x - target.x) < 42) {
-        dealDamage(c.owner, target, c.damage, c.color, true);
-        clones.splice(i, 1);
-        continue;
-      }
-      if (c.life <= 0) clones.splice(i, 1);
-    }
-
-    // Update beams, particles, floatingTexts
-    beams.forEach(b => b.timer -= dt);
-    beams = beams.filter(b => b.timer > 0);
-
-    particles.forEach(pt => { pt.x += pt.vx; pt.y += pt.vy; pt.vy += 0.25; pt.life -= dt; });
-    particles = particles.filter(pt => pt.life > 0);
-
-    floatingTexts.forEach(ft => { ft.y -= 36 * dt; ft.life -= dt; });
-    floatingTexts = floatingTexts.filter(ft => ft.life > 0);
-
-    if (comboTimer > 0) {
-      comboTimer -= dt;
-      if (comboTimer <= 0) {
-        comboCount = 0;
-        const comboEl = document.getElementById("combo-banner");
-        if (comboEl) comboEl.classList.add("hidden");
-      }
-    }
-    if (screenShake > 0) screenShake = Math.max(0, screenShake - dt * 35);
-
-    updateBattleHUD();
-
-    // Cek akhir pertarungan (hanya pada mode VS Bot)
-    if (mode === "bot" && (player.hp <= 0 || enemy.hp <= 0 || matchTime <= 0)) {
-      finishMatch();
-    }
-  }
-
-  function updateBattleHUD() {
-    document.getElementById("p1-hp-bar").style.width = `${(player.hp / player.maxHp) * 100}%`;
-    document.getElementById("p1-hp-text").textContent = `${Math.ceil(player.hp)} / ${player.maxHp}`;
-    document.getElementById("p1-en-bar").style.width = `${(player.energy / player.maxEnergy) * 100}%`;
-
-    document.getElementById("p2-hp-bar").style.width = `${(enemy.hp / enemy.maxHp) * 100}%`;
-    document.getElementById("p2-hp-text").textContent = `${Math.ceil(enemy.hp)} / ${enemy.maxHp}`;
-    document.getElementById("p2-en-bar").style.width = `${(enemy.energy / enemy.maxEnergy) * 100}%`;
-
-    ["s1", "s2", "s3", "s4", "ult"].forEach(k => {
-      const ov = document.getElementById("cd-ov-" + k);
-      if (ov) {
-        const cd = player.cooldowns[k];
-        ov.textContent = cd > 0 ? cd.toFixed(1) + "s" : "";
-        ov.style.display = cd > 0 ? "flex" : "none";
-      }
-    });
-  }
-
-  function renderBattle(timeSec) {
-    ctx.save();
-    if (screenShake > 0) {
-      ctx.translate((Math.random() - 0.5) * screenShake, (Math.random() - 0.5) * screenShake);
-    }
-
-    BackgroundManager.drawBackground(ctx, canvas.width, canvas.height, FLOOR_Y, timeSec);
-
-    // Draw turrets
-    turrets.forEach(t => {
-      ctx.fillStyle = "#b91c1c";
-      ctx.fillRect(t.x - 14, t.y, 28, 26);
-      ctx.fillStyle = "#facc15";
-      ctx.fillRect(t.x - 8, t.y - 10, 16, 12);
-    });
-
-    // Draw clones / animal spirits
-    clones.forEach(c => {
-      ctx.fillStyle = c.color;
-      ctx.globalAlpha = 0.75;
-      ctx.beginPath();
-      ctx.arc(c.x, c.y - 35, 22, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.globalAlpha = 1;
-    });
-
-    player.draw(ctx, timeSec);
-    enemy.draw(ctx, timeSec);
-
-    // Draw beams
-    beams.forEach(b => {
-      ctx.save();
-      ctx.strokeStyle = b.color;
-      ctx.shadowColor = b.color;
-      ctx.shadowBlur = 18;
-      ctx.lineWidth = 18 * (b.timer / 0.28);
-      ctx.beginPath();
-      ctx.moveTo(b.x1, b.y1);
-      ctx.lineTo(b.x1 + Math.cos(b.angle) * b.length, b.y1 + Math.sin(b.angle) * b.length);
-      ctx.stroke();
-      ctx.strokeStyle = "#ffffff";
-      ctx.lineWidth = 6 * (b.timer / 0.28);
-      ctx.stroke();
-      ctx.restore();
-    });
-
-    // Draw projectiles
-    projectiles.forEach(p => {
-      ctx.save();
-      ctx.fillStyle = p.color;
-      ctx.shadowColor = p.color;
-      ctx.shadowBlur = 14;
-      ctx.beginPath();
-      ctx.arc(p.x, p.y, p.radius, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.restore();
-    });
-
-    // Draw particles
-    particles.forEach(pt => {
-      ctx.fillStyle = pt.color;
-      ctx.globalAlpha = Math.max(0, pt.life * 1.5);
-      ctx.fillRect(pt.x, pt.y, pt.size, pt.size);
-    });
-    ctx.globalAlpha = 1;
-
-    // Floating damage numbers
-    floatingTexts.forEach(ft => {
-      ctx.font = "bold 20px system-ui, sans-serif";
-      ctx.fillStyle = ft.color;
-      ctx.textAlign = "center";
-      ctx.fillText(ft.text, ft.x, ft.y);
-    });
-
-    ctx.restore();
-  }
-
-  function finishMatch() {
-    matchActive = false;
-    const playerWon = player.hp >= enemy.hp;
-    const rewardTable = {
-      easy:       { winCoins: 150,  winXp: 90,  loseCoins: 35,  loseXp: 25 },
-      normal:     { winCoins: 300,  winXp: 160, loseCoins: 60,  loseXp: 40 },
-      hard:       { winCoins: 600,  winXp: 280, loseCoins: 100, loseXp: 65 },
-      impossible: { winCoins: 1200, winXp: 500, loseCoins: 180, loseXp: 100 }
-    };
-    const r = rewardTable[botDifficulty] || rewardTable.normal;
-    const coins = playerWon ? r.winCoins : r.loseCoins;
-    const xp = playerWon ? r.winXp : r.loseXp;
-
-    const { leveledUp } = DataManager.addMatchReward(coins, xp, playerWon);
-
-    document.getElementById("result-title").textContent = playerWon ? "VICTORY! 🏆" : "DEFEAT 💀";
-    document.getElementById("result-title").style.color = playerWon ? "#4ade80" : "#f87171";
-    document.getElementById("result-rewards").innerHTML = `
-      <p>Koin Didapat: <b>+${coins} 🪙</b></p>
-      <p>XP Didapat: <b>+${xp} XP</b></p>
-      ${leveledUp ? `<p style="color:#facc15"><b>🎉 LEVEL UP! Level karaktermu naik!</b></p>` : ""}
-    `;
-    document.getElementById("result-modal").classList.remove("hidden");
-  }
-
-  return {
-    init,
-    triggerSkillFromUI: key => handlePlayerAction(key)
+  // Action Callbacks shared by PCKeybinds & MobileAnalog
+  const actionCallbacks = {
+    getPlayer: () => player,
+    onJump: () => player && player.jump(),
+    onPunch: () => player && player.triggerPunch(player.moveInputY),
+    onKick: () => player && player.triggerKick(player.moveInputY),
+    onSkill: (slot) => player && player.triggerSkill(slot, enemy, projectiles, particles),
+    onAwaken: () => player && player.triggerAwakening(particles)
   };
-})();
 
-window.addEventListener("DOMContentLoaded", () => StickmanGame.init());
+  // Training Bar Helpers
+  window.trainingResetStats = () => {
+    if (!player || !enemy) return;
+    player.hp = player.maxHp;
+    player.awakeningGauge = 100;
+    Object.keys(player.cooldowns).forEach((k) => (player.cooldowns[k] = 0));
+    enemy.hp = enemy.maxHp;
+    enemy.stunTimer = 0;
+  };
+
+  // Initialize Input & Lobby Listeners
+  window.addEventListener("DOMContentLoaded", () => {
+    PCKeybinds.init(canvas, actionCallbacks);
+    MobileAnalog.init(canvas, actionCallbacks);
+
+    // Tab Navigation in Lobby
+    document.querySelectorAll("[data-tab]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const target = btn.getAttribute("data-tab");
+        document.querySelectorAll("[data-tab]").forEach((b) => b.classList.remove("active"));
+        btn.classList.add("active");
+        document.querySelectorAll(".lobby-section").forEach((sec) => {
+          sec.style.display = sec.id === target ? "block" : "none";
+        });
+        if (target === "tabDev") DevPanel.renderPanel();
+        if (target === "tabShop") StickmanShop.renderShopUI();
+      });
+    });
+
+    // Auth Handlers
+    document.getElementById("btnRegister").addEventListener("click", () => {
+      const u = document.getElementById("authUserInput").value;
+      const p = document.getElementById("authPassInput").value;
+      const res = GameData.register(u, p);
+      document.getElementById("authFeedback").textContent = res.message;
+      if (res.ok) window.refreshLobbyUI();
+    });
+
+    document.getElementById("btnLogin").addEventListener("click", () => {
+      const u = document.getElementById("authUserInput").value;
+      const p = document.getElementById("authPassInput").value;
+      const res = GameData.login(u, p);
+      document.getElementById("authFeedback").textContent = res.message;
+      if (res.ok) window.refreshLobbyUI();
+    });
+
+    document.getElementById("btnLogout").addEventListener("click", () => {
+      GameData.logout();
+      window.refreshLobbyUI();
+    });
+
+    // Dev Login Handler
+    document.getElementById("btnDevLogin").addEventListener("click", () => {
+      const u = document.getElementById("devUserInput").value;
+      const p = document.getElementById("devPassInput").value;
+      const res = DevPanel.authenticate(u, p);
+      document.getElementById("devAuthMsg").textContent = res.message;
+      if (res.ok) DevPanel.renderPanel();
+    });
+
+    // Settings Selectors
+    document.getElementById("enemyCharSelect").addEventListener("change", (e) => {
+      GameData.saveSettings({ enemyCharacter: e.target.value });
+    });
+    document.getElementById("botDiffSelect").addEventListener("change", (e) => {
+      GameData.saveSettings({ botDifficulty: e.target.value });
+    });
+    document.getElementById("stageSelect").addEventListener("change", (e) => {
+      GameData.saveSettings({ selectedStage: e.target.value });
+    });
+
+    StickmanShop.openCharacterInfo("tsc");
+    window.refreshLobbyUI();
+    requestAnimationFrame(gameLoop);
+  });
+})();

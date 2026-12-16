@@ -1,143 +1,150 @@
-// backgrounds.js - Konfigurasi Latar Belakang Arena Pertarungan
-const BackgroundManager = (() => {
-  const STORAGE_KEY = "ab_stickman_bg_cfg_v1";
-
-  const STAGES = [
-    {
-      id: "desktop",
-      name: "Animator's Desktop PC",
-      subtitle: "Adobe Animate Stage & Windows Taskbar",
-      image: "images/backgrounds/bg_desktop.png",
-      floorColor: "#1e293b",
+// backgrounds.js - Fight Stages, Background Images & Arena Floor Cracks
+const ArenaBackgrounds = (() => {
+  const STAGES = {
+    desktop_arena: {
+      id: "desktop_arena",
+      name: "Animator's Desktop",
+      imageSrc: "images/backgrounds/desktop_arena.png",
+      groundColor: "#1e293b",
       accentColor: "#38bdf8",
-      ambientDarkness: 0.12
+      crackColor: "#0f172a"
     },
-    {
-      id: "nether",
-      name: "Nether Command Throne",
-      subtitle: "King Orange's Obsidian & Lava Arena",
-      image: "images/backgrounds/bg_nether.png",
-      floorColor: "#451a03",
+    minecraft_plains: {
+      id: "minecraft_plains",
+      name: "Minecraft Overworld",
+      imageSrc: "images/backgrounds/minecraft_plains.png",
+      groundColor: "#56b042",
+      accentColor: "#86efac",
+      crackColor: "#2d1d10"
+    },
+    nether_throne: {
+      id: "nether_throne",
+      name: "King Orange's Nether Throne",
+      imageSrc: "images/backgrounds/nether_throne.png",
+      groundColor: "#30161c",
       accentColor: "#fb923c",
-      ambientDarkness: 0.18
+      crackColor: "#ff7b00"
     },
-    {
-      id: "viralair",
-      name: "The Dark Lord's Vira-Lair",
-      subtitle: "Crimson Cyber Grid & Vira-Core",
-      image: "images/backgrounds/bg_viralair.png",
-      floorColor: "#1f0810",
-      accentColor: "#f43f5e",
-      ambientDarkness: 0.22
+    outernet_city: {
+      id: "outernet_city",
+      name: "The Outernet City",
+      imageSrc: "images/backgrounds/outernet_city.png",
+      groundColor: "#141c2e",
+      accentColor: "#38bdf8",
+      crackColor: "#7dd3fc"
     },
-    {
-      id: "minecraft",
-      name: "Minecraft Overworld Plains",
-      subtitle: "Animation vs. Minecraft Grass & Sky",
-      image: "images/backgrounds/bg_minecraft.png",
-      floorColor: "#4d7c0f",
-      accentColor: "#84cc16",
-      ambientDarkness: 0.08
-    },
-    {
-      id: "thebox",
-      name: "Victim's Animation Box",
-      subtitle: "High-Contrast Shadow Fight Studio",
-      image: "images/backgrounds/bg_thebox.png",
-      floorColor: "#64748b",
-      accentColor: "#cbd5e1",
-      ambientDarkness: 0.10
+    training_dojo: {
+      id: "training_dojo",
+      name: "Animator Training Grid",
+      imageSrc: "images/backgrounds/training_dojo.png",
+      groundColor: "#262a34",
+      accentColor: "#ff7a00",
+      crackColor: "#ff7a00"
     }
-  ];
+  };
 
-  let customBgUrl = localStorage.getItem(STORAGE_KEY) || "";
-  let selectedStageId = "desktop";
-  const imageCache = {};
-
-  STAGES.forEach(st => {
+  const loadedImages = {};
+  Object.values(STAGES).forEach((st) => {
     const img = new Image();
-    img.src = st.image;
-    imageCache[st.id] = img;
+    img.src = st.imageSrc;
+    loadedImages[st.id] = img;
   });
 
-  function getStages() {
-    return STAGES;
-  }
+  let currentStageId = "desktop_arena";
+  let floorCracks = [];
 
-  function setSelectedStage(id) {
-    if (STAGES.some(s => s.id === id)) {
-      selectedStageId = id;
+  function setStage(stageId) {
+    if (STAGES[stageId]) {
+      currentStageId = stageId;
     }
   }
 
-  function getSelectedStage() {
-    return STAGES.find(s => s.id === selectedStageId) || STAGES[0];
+  function clearCracks() {
+    floorCracks = [];
   }
 
-  function setCustomBackgroundUrl(url) {
-    customBgUrl = (url || "").trim();
-    localStorage.setItem(STORAGE_KEY, customBgUrl);
-    if (customBgUrl) {
-      const img = new Image();
-      img.crossOrigin = "anonymous";
-      img.src = customBgUrl;
-      imageCache["custom"] = img;
+  function addCrack(worldX, intensity = 1.0) {
+    const branches = [];
+    const count = Math.min(9, Math.floor(4 + intensity * 3));
+    for (let i = 0; i < count; i++) {
+      const angle = (Math.PI * 0.15) + Math.random() * (Math.PI * 0.7);
+      const len = (24 + Math.random() * 48) * intensity;
+      const midX = Math.cos(angle) * (len * 0.5) + (Math.random() - 0.5) * 14;
+      const midY = Math.sin(angle) * (len * 0.5);
+      const endX = Math.cos(angle) * len + (Math.random() - 0.5) * 20;
+      const endY = Math.sin(angle) * len;
+      branches.push({ midX, midY, endX, endY });
+    }
+    floorCracks.push({
+      x: worldX,
+      alpha: 1.0,
+      width: 2 + intensity * 1.4,
+      branches
+    });
+    if (floorCracks.length > 18) {
+      floorCracks.shift();
     }
   }
 
-  function getCustomBackgroundUrl() {
-    return customBgUrl;
+  function update(dt) {
+    for (let i = floorCracks.length - 1; i >= 0; i--) {
+      floorCracks[i].alpha -= dt * 0.035;
+      if (floorCracks[i].alpha <= 0) {
+        floorCracks.splice(i, 1);
+      }
+    }
   }
 
-  function drawBackground(ctx, width, height, floorY, time) {
-    const stage = getSelectedStage();
-    const img = customBgUrl && imageCache["custom"] && imageCache["custom"].complete
-      ? imageCache["custom"]
-      : imageCache[stage.id];
+  function draw(ctx, worldWidth, worldHeight, groundY) {
+    const stage = STAGES[currentStageId] || STAGES.desktop_arena;
+    const img = loadedImages[stage.id];
 
     if (img && img.complete && img.naturalWidth > 0) {
-      ctx.drawImage(img, 0, 0, width, height);
+      ctx.drawImage(img, 0, 0, worldWidth, worldHeight);
     } else {
-      const grad = ctx.createLinearGradient(0, 0, 0, height);
-      grad.addColorStop(0, "#0f172a");
-      grad.addColorStop(1, "#1e293b");
-      ctx.fillStyle = grad;
-      ctx.fillRect(0, 0, width, height);
+      ctx.fillStyle = "#1e293b";
+      ctx.fillRect(0, 0, worldWidth, worldHeight);
+      ctx.fillStyle = stage.groundColor;
+      ctx.fillRect(0, groundY, worldWidth, worldHeight - groundY);
     }
 
-    // Shadow Fight style dramatic floor shadow & atmospheric vignette
-    ctx.fillStyle = `rgba(0, 0, 0, ${stage.ambientDarkness})`;
-    ctx.fillRect(0, 0, width, height);
-
-    // Subtle ground highlight line
+    // Ground highlight line
     ctx.save();
     ctx.strokeStyle = stage.accentColor;
-    ctx.lineWidth = 2;
-    ctx.globalAlpha = 0.55;
+    ctx.lineWidth = 3;
     ctx.beginPath();
-    ctx.moveTo(0, floorY);
-    ctx.lineTo(width, floorY);
+    ctx.moveTo(0, groundY);
+    ctx.lineTo(worldWidth, groundY);
     ctx.stroke();
 
-    // Floating ambient particles
-    for (let i = 0; i < 14; i++) {
-      const px = ((i * 97 + time * 22) % width);
-      const py = floorY - 30 - ((i * 53 + Math.sin(time * 1.5 + i) * 35) % (floorY - 80));
-      ctx.fillStyle = stage.accentColor;
-      ctx.globalAlpha = 0.25;
-      ctx.beginPath();
-      ctx.arc(px, py, 2.2, 0, Math.PI * 2);
-      ctx.fill();
-    }
+    // Render persistent arena cracks on the floor
+    floorCracks.forEach((crack) => {
+      ctx.save();
+      ctx.globalAlpha = Math.max(0, crack.alpha);
+      ctx.strokeStyle = stage.crackColor;
+      ctx.lineWidth = crack.width;
+      ctx.lineCap = "round";
+      crack.branches.forEach((b) => {
+        ctx.beginPath();
+        ctx.moveTo(crack.x, groundY + 1);
+        ctx.lineTo(crack.x + b.midX, groundY + b.midY);
+        ctx.lineTo(crack.x + b.endX, groundY + b.endY);
+        ctx.stroke();
+      });
+      ctx.restore();
+    });
+
     ctx.restore();
   }
 
   return {
-    getStages,
-    setSelectedStage,
-    getSelectedStage,
-    setCustomBackgroundUrl,
-    getCustomBackgroundUrl,
-    drawBackground
+    STAGES,
+    STAGE_LIST: Object.values(STAGES),
+    setStage,
+    getStageId: () => currentStageId,
+    addCrack,
+    clearCracks,
+    update,
+    draw
   };
 })();

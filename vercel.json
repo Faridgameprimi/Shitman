@@ -1,6 +1,9 @@
 {
   "version": 2,
-  "name": "alan-becker-stickman-fight",
-  "public": true,
-  "cleanUrls": true
+  "builds": [
+    { "src": "**/*", "use": "@vercel/static" }
+  ],
+  "routes": [
+    { "src": "/(.*)", "dest": "/$1" }
+  ]
 }

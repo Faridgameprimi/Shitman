@@ -1,56 +1,60 @@
-// data.js - Sistem Penyimpanan Data Pemain, Akun, Ekonomi & Level
-const DataManager = (() => {
-  const DB_KEY = "ab_stickman_users_db_v1";
-  const SESSION_KEY = "ab_stickman_current_user_v1";
+// data.js - Player Accounts, Economy, Unlocks, Cosmetics & Settings Persistence
+const GameData = (() => {
+  const STORAGE_KEY = "ab_stickman_fight_accounts_v1";
+  const SESSION_KEY = "ab_stickman_fight_session_v1";
+  const SETTINGS_KEY = "ab_stickman_fight_settings_v1";
 
-  const DEV_ACCOUNT = {
-    username: "Mrfarid",
-    password: "farid@255",
-    role: "developer",
-    level: 99,
-    xp: 0,
-    money: 999999,
-    unlockedCharacters: [
-      "tsc", "tco", "tdl", "king_orange", "victim",
-      "herobrine", "purple", "green", "yellow", "red", "blue"
-    ],
-    equippedCharacter: "tsc",
-    ownedCosmetics: [
-      "aura_awakened", "crown_flame", "virabands", "halo_command",
-      "sword_diamond", "wings_elytra", "headphones_green",
-      "visor_redstone", "cape_alchemist", "mist_shadow"
-    ],
-    equippedCosmetic: "aura_awakened",
-    wins: 99,
-    matches: 99,
-    keybinds: null
+  const DEFAULT_SETTINGS = {
+    mobileDualAnalog: false, // false = Mode 1 (Auto-Aim + 1 Analog), true = Mode 2 (2 Analogs: Move + Head/Skill Aim)
+    soundEnabled: true,
+    musicEnabled: true,
+    selectedStage: "desktop_arena",
+    selectedCharacter: "tsc",
+    enemyCharacter: "tco",
+    botDifficulty: "normal"
   };
 
-  function getDB() {
-    let db = {};
+  function getAccounts() {
     try {
-      const raw = localStorage.getItem(DB_KEY);
-      if (raw) db = JSON.parse(raw);
+      const raw = localStorage.getItem(STORAGE_KEY);
+      return raw ? JSON.parse(raw) : {};
     } catch (e) {
-      db = {};
+      return {};
     }
-    // Pastikan akun developer Mrfarid selalu terdaftar di database
-    if (!db["Mrfarid"]) {
-      db["Mrfarid"] = JSON.parse(JSON.stringify(DEV_ACCOUNT));
-      saveDB(db);
+  }
+
+  function saveAccounts(accounts) {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(accounts));
+  }
+
+  function getSettings() {
+    try {
+      const raw = localStorage.getItem(SETTINGS_KEY);
+      return raw ? { ...DEFAULT_SETTINGS, ...JSON.parse(raw) } : { ...DEFAULT_SETTINGS };
+    } catch (e) {
+      return { ...DEFAULT_SETTINGS };
     }
-    return db;
   }
 
-  function saveDB(db) {
-    localStorage.setItem(DB_KEY, JSON.stringify(db));
+  function saveSettings(partial) {
+    const current = getSettings();
+    const updated = { ...current, ...partial };
+    localStorage.setItem(SETTINGS_KEY, JSON.stringify(updated));
+    return updated;
   }
 
-  function findUsernameKey(db, username) {
-    const lower = username.trim().toLowerCase();
-    return Object.keys(db).find(k => k.toLowerCase() === lower) || null;
+  function getCurrentUsername() {
+    return localStorage.getItem(SESSION_KEY) || null;
   }
 
+  function getCurrentUser() {
+    const username = getCurrentUsername();
+    if (!username) return null;
+    const accounts = getAccounts();
+    return accounts[username.toLowerCase()] || null;
+  }
+
+  // Register new account - prevents duplicate usernames
   function register(username, password) {
     const cleanUser = (username || "").trim();
     const cleanPass = (password || "").trim();
@@ -61,152 +65,160 @@ const DataManager = (() => {
     if (cleanPass.length < 4) {
       return { ok: false, message: "Password minimal 4 karakter!" };
     }
+    if (cleanUser.toLowerCase() === "mrfarid") {
+      return { ok: false, message: "Username ini sudah terdaftar / reserved!" };
+    }
 
-    const db = getDB();
-    // Cek apakah akun sudah pernah didaftarkan (tidak bisa didaftarkan lagi!)
-    if (findUsernameKey(db, cleanUser)) {
-      return { ok: false, message: "Username '" + cleanUser + "' sudah terdaftar! Tidak bisa daftar ulang dengan nama yang sama." };
+    const accounts = getAccounts();
+    const key = cleanUser.toLowerCase();
+    if (accounts[key]) {
+      return { ok: false, message: "Akun dengan username ini sudah terdaftar! Tidak bisa didaftar lagi." };
     }
 
     const newUser = {
       username: cleanUser,
       password: cleanPass,
-      role: "player",
+      money: 600,
       level: 1,
       xp: 0,
-      money: 500,
-      unlockedCharacters: ["tsc"],
-      equippedCharacter: "tsc",
-      ownedCosmetics: [],
-      equippedCosmetic: null,
+      unlockedCharacters: ["tsc", "red", "blue"],
+      ownedCosmetics: ["none"],
+      equippedCosmetic: "none",
       wins: 0,
-      matches: 0,
-      keybinds: null
+      losses: 0,
+      createdAt: new Date().toISOString()
     };
 
-    db[cleanUser] = newUser;
-    saveDB(db);
-    localStorage.setItem(SESSION_KEY, cleanUser);
-    return { ok: true, user: newUser, message: "Registrasi berhasil! Selamat datang, " + cleanUser + "!" };
+    accounts[key] = newUser;
+    saveAccounts(accounts);
+    localStorage.setItem(SESSION_KEY, key);
+    return { ok: true, user: newUser, message: "Registrasi berhasil! Selamat datang, " + cleanUser };
   }
 
   function login(username, password) {
     const cleanUser = (username || "").trim();
     const cleanPass = (password || "").trim();
+    const accounts = getAccounts();
+    const key = cleanUser.toLowerCase();
+    const user = accounts[key];
 
-    if (!cleanUser || !cleanPass) {
-      return { ok: false, message: "Masukkan username dan password!" };
-    }
-
-    const db = getDB();
-    const exactKey = findUsernameKey(db, cleanUser);
-    if (!exactKey) {
+    if (!user) {
       return { ok: false, message: "Akun tidak ditemukan! Silakan register terlebih dahulu." };
     }
-
-    const user = db[exactKey];
     if (user.password !== cleanPass) {
-      return { ok: false, message: "Password salah!" };
+      return { ok: false, message: "Password salah! Coba lagi." };
     }
 
-    localStorage.setItem(SESSION_KEY, exactKey);
-    return { ok: true, user, message: "Login berhasil! Selamat datang kembali, " + exactKey + "." };
+    localStorage.setItem(SESSION_KEY, key);
+    return { ok: true, user, message: "Login berhasil! Selamat datang kembali, " + user.username };
   }
 
   function logout() {
     localStorage.removeItem(SESSION_KEY);
   }
 
-  function getCurrentUser() {
-    const sessionUser = localStorage.getItem(SESSION_KEY);
-    if (!sessionUser) return null;
-    const db = getDB();
-    const exactKey = findUsernameKey(db, sessionUser);
-    return exactKey ? db[exactKey] : null;
-  }
-
-  function updateCurrentUser(updaterFn) {
-    const user = getCurrentUser();
-    if (!user) return null;
-    const db = getDB();
-    updaterFn(user);
-    db[user.username] = user;
-    saveDB(db);
-    return user;
+  function updateCurrentUser(mutatorFn) {
+    const key = getCurrentUsername();
+    if (!key) return null;
+    const accounts = getAccounts();
+    if (!accounts[key]) return null;
+    mutatorFn(accounts[key]);
+    saveAccounts(accounts);
+    return accounts[key];
   }
 
   function addMatchReward(coins, xpGain, isWin) {
-    let leveledUp = false;
-    const user = updateCurrentUser(u => {
-      u.money = Math.max(0, (u.money || 0) + coins);
-      u.xp = (u.xp || 0) + xpGain;
-      u.matches = (u.matches || 0) + 1;
-      if (isWin) u.wins = (u.wins || 0) + 1;
+    return updateCurrentUser((user) => {
+      user.money = Math.max(0, (user.money || 0) + coins);
+      user.xp = (user.xp || 0) + xpGain;
+      if (isWin) user.wins = (user.wins || 0) + 1;
+      else user.losses = (user.losses || 0) + 1;
 
-      let needed = u.level * 250;
-      while (u.xp >= needed) {
-        u.xp -= needed;
-        u.level += 1;
-        u.money += u.level * 100;
-        leveledUp = true;
-        needed = u.level * 250;
+      let needed = user.level * 150;
+      while (user.xp >= needed) {
+        user.xp -= needed;
+        user.level += 1;
+        user.money += 150; // Level up bonus
+        needed = user.level * 150;
       }
     });
-    return { user, leveledUp };
   }
 
-  function isDeveloper() {
-    const u = getCurrentUser();
-    return u && (u.role === "developer" || u.username === "Mrfarid");
-  }
-
-  function adminUpdateUser(targetUsername, changes) {
-    const db = getDB();
-    const key = findUsernameKey(db, targetUsername);
-    if (!key) return false;
-    Object.assign(db[key], changes);
-    saveDB(db);
-    return true;
-  }
-
-  function adminDeleteUser(targetUsername) {
-    if (targetUsername.toLowerCase() === "mrfarid") return false;
-    const db = getDB();
-    const key = findUsernameKey(db, targetUsername);
-    if (!key) return false;
-    delete db[key];
-    saveDB(db);
-    return true;
-  }
-
-  function exportJSON() {
-    return JSON.stringify(getDB(), null, 2);
-  }
-
-  function importJSON(jsonStr) {
-    try {
-      const parsed = JSON.parse(jsonStr);
-      if (typeof parsed !== "object" || !parsed) return false;
-      saveDB(parsed);
-      return true;
-    } catch (e) {
-      return false;
+  function unlockCharacter(charId, cost) {
+    const user = getCurrentUser();
+    if (!user) return { ok: false, message: "Login dulu untuk membeli karakter!" };
+    if (user.unlockedCharacters.includes(charId)) {
+      return { ok: false, message: "Karakter sudah dimiliki!" };
     }
+    if (user.money < cost) {
+      return { ok: false, message: "Money tidak cukup! Butuh " + cost + " Coins." };
+    }
+    const updated = updateCurrentUser((u) => {
+      u.money -= cost;
+      u.unlockedCharacters.push(charId);
+    });
+    return { ok: true, user: updated, message: "Karakter berhasil di-unlock!" };
+  }
+
+  function buyOrEquipCosmetic(cosmeticId, cost) {
+    const user = getCurrentUser();
+    if (!user) return { ok: false, message: "Login dulu untuk memakai cosmetics!" };
+
+    if (user.ownedCosmetics.includes(cosmeticId)) {
+      const updated = updateCurrentUser((u) => {
+        u.equippedCosmetic = cosmeticId;
+      });
+      return { ok: true, user: updated, message: "Cosmetic dipasang!" };
+    }
+
+    if (user.money < cost) {
+      return { ok: false, message: "Money tidak cukup! Butuh " + cost + " Coins." };
+    }
+
+    const updated = updateCurrentUser((u) => {
+      u.money -= cost;
+      u.ownedCosmetics.push(cosmeticId);
+      u.equippedCosmetic = cosmeticId;
+    });
+    return { ok: true, user: updated, message: "Cosmetic dibeli & dipasang!" };
+  }
+
+  // Developer Panel Account Controls
+  function adminGetAllAccounts() {
+    return Object.values(getAccounts());
+  }
+
+  function adminUpdateAccount(username, patch) {
+    const accounts = getAccounts();
+    const key = username.toLowerCase();
+    if (!accounts[key]) return false;
+    accounts[key] = { ...accounts[key], ...patch };
+    saveAccounts(accounts);
+    return true;
+  }
+
+  function adminDeleteAccount(username) {
+    const accounts = getAccounts();
+    const key = username.toLowerCase();
+    if (!accounts[key]) return false;
+    delete accounts[key];
+    saveAccounts(accounts);
+    if (getCurrentUsername() === key) logout();
+    return true;
   }
 
   return {
-    getDB,
-    saveDB,
+    getSettings,
+    saveSettings,
+    getCurrentUser,
     register,
     login,
     logout,
-    getCurrentUser,
-    updateCurrentUser,
     addMatchReward,
-    isDeveloper,
-    adminUpdateUser,
-    adminDeleteUser,
-    exportJSON,
-    importJSON
+    unlockCharacter,
+    buyOrEquipCosmetic,
+    adminGetAllAccounts,
+    adminUpdateAccount,
+    adminDeleteAccount
   };
 })();

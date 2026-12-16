@@ -1,30 +1,32 @@
-// characters.js - Daftar 11 Karakter Alan Becker Berserta Semua Skill Asli
-const CHARACTER_ROSTER = {
+// characters.js - All 11 Alan Becker Stickmen, Skills, Awakening & Visual Profiles
+const CHARACTERS = {
   tsc: {
     id: "tsc",
     name: "THE SECOND COMING",
     shortName: "TSC",
     title: "The Chosen One's Return",
-    color: "#ff7600",
-    glowColor: "#3cff7a",
+    color: "#ff7b00",
+    secondaryColor: "#4ade80",
     hollowHead: true,
-    canFly: true,
-    weapon: "none",
-    archetype: "rushdown",
+    eyeGlow: null,
+    awakenedEyeGlow: "#22c55e",
+    weaponType: "pencil",
     price: 0,
-    portrait: "images/characters/tsc.png",
-    description: "Stickman oranye berkepala berongga ciptaan Alan Becker. Memiliki potensi Awakened Form dengan petir hijau mematikan, energi murni, dan kemampuan terbang.",
-    passiveTraits: ["Flight (Double Jump / Hover)", "Enhanced Durability (+20% Armor)"],
-    allSkillsList: [
-      "Awakened Form", "Energy Manipulation", "Flight",
-      "Super Strength", "Super Speed", "Energy Projection", "Enhanced Durability"
-    ],
+    icon: "images/skills/tsc_beam.png",
+    description: "Stickman oranye berkepala berongga ciptaan Animator. Memiliki potensi kekuatan hijau tersembunyi (Awakened Form), manipulasi energi, kecepatan super, dan daya tahan tinggi.",
+    awakeningName: "AWAKENED GREEN FORM",
+    basicSkill: {
+      id: "tsc_basic",
+      name: "Pencil Slash",
+      type: "dash_melee",
+      color: "#ff9e2c",
+      icon: "images/skills/tsc_beam.png"
+    },
     skills: [
-      { key: "s1", name: "Energy Manipulation", type: "projectile", icon: "images/skills/energy.png", color: "#3cff7a", desc: "Menembakkan bola energi hijau ke arah bidikan kepala." },
-      { key: "s2", name: "Energy Projection", type: "beam", icon: "images/skills/energy.png", color: "#00ff88", desc: "Menembakkan sinar laser energi hijau jarak jauh." },
-      { key: "s3", name: "Super Strength", type: "slam", icon: "images/skills/awakened.png", color: "#ff9900", desc: "Pukulan penghancur tanah dengan gelombang kejut." },
-      { key: "s4", name: "Super Speed", type: "dash_strike", icon: "images/skills/flight.png", color: "#66ffaa", desc: "Meluncur super cepat menembus musuh." },
-      { key: "ult", name: "Awakened Form", type: "awaken_ult", icon: "images/skills/awakened.png", color: "#22ff66", desc: "Mengaktifkan mode Awakened Form! Meningkatkan damage, speed, terbang & ledakan energi." }
+      { id: "tsc_s1", name: "Energy Projection", desc: "Menembakkan bola energi oranye berkecepatan tinggi.", type: "projectile", color: "#ff7b00", icon: "images/skills/tsc_beam.png" },
+      { id: "tsc_s2", name: "Super Speed & Strength", desc: "Kombo pukulan kilat beruntun yang menjatuhkan lawan.", type: "rush", color: "#fb923c", icon: "images/skills/tsc_beam.png" },
+      { id: "tsc_s3", name: "Tactical Flight Dash", desc: "Dash udara cepat dengan hantaman energi.", type: "air_dash", color: "#fdba74", icon: "images/skills/tsc_beam.png" },
+      { id: "tsc_s4", name: "Awakened Laser Beam", desc: "Tembakan laser hijau raksasa yang meretakkan arena.", type: "beam", color: "#22c55e", icon: "images/skills/tsc_beam.png" }
     ]
   },
 
@@ -32,27 +34,29 @@ const CHARACTER_ROSTER = {
     id: "tco",
     name: "THE CHOSEN ONE",
     shortName: "TCO",
-    title: "The Legendary Outcast",
-    color: "#1e222b",
-    glowColor: "#ff5500",
+    title: "Legendary Hollow-Head",
+    color: "#18181b",
+    secondaryColor: "#ff4500",
     hollowHead: true,
-    canFly: true,
-    weapon: "none",
-    archetype: "rushdown",
+    eyeGlow: "#ff5500",
+    awakenedEyeGlow: "#ffbe0b",
+    weaponType: "fire_hands",
     price: 1200,
-    portrait: "images/characters/tco.png",
-    description: "Stickman legendaris berkepala hitam berongga yang menguasai api, sinar laser mata, kecepatan supersonik, dan kekuatan penghancur.",
-    passiveTraits: ["Flight (Aerial Mastery)", "High Durability (+24% Armor)"],
-    allSkillsList: [
-      "Fire Manipulation", "Energy Manipulation", "Flight",
-      "Super Strength", "Super Speed", "Energy Projection", "High Durability"
-    ],
+    icon: "images/skills/tco_fire.png",
+    description: "Stickman hitam legendaris dengan kekuatan manipulasi api, laser mata, penerbangan taktis, kekuatan super, dan ketahanan ekstrem.",
+    awakeningName: "INFERNO OVERDRIVE",
+    basicSkill: {
+      id: "tco_basic",
+      name: "Flame Jab",
+      type: "dash_melee",
+      color: "#ff5500",
+      icon: "images/skills/tco_fire.png"
+    },
     skills: [
-      { key: "s1", name: "Fire Manipulation", type: "projectile", icon: "images/skills/fire.png", color: "#ff5500", desc: "Menembakkan bola api membara mengikuti arah kepala." },
-      { key: "s2", name: "Energy Projection", type: "beam", icon: "images/skills/fire.png", color: "#ff2200", desc: "Menembakkan laser panas dari mata ke arah musuh." },
-      { key: "s3", name: "Super Strength", type: "slam", icon: "images/skills/fire.png", color: "#ff8800", desc: "Hantaman meteor bertenaga super." },
-      { key: "s4", name: "Super Speed", type: "dash_strike", icon: "images/skills/flight.png", color: "#ffaa33", desc: "Serangan kilat berkecepatan tinggi." },
-      { key: "ult", name: "Energy Manipulation", type: "nova_ult", icon: "images/skills/fire.png", color: "#ff3300", desc: "Ledakan energi & api raksasa yang membakar seluruh arena." }
+      { id: "tco_s1", name: "Fire Manipulation", desc: "Rentetan bola api panas mengikuti arah kepala.", type: "projectile", color: "#ff4500", icon: "images/skills/tco_fire.png" },
+      { id: "tco_s2", name: "Energy Projection", desc: "Laser mata merah-oranye menembus pertahanan.", type: "beam", color: "#ffbe0b", icon: "images/skills/tco_fire.png" },
+      { id: "tco_s3", name: "Flight Meteor Dash", desc: "Terjang cepat berbalut api yang melempar musuh.", type: "air_dash", color: "#f97316", icon: "images/skills/tco_fire.png" },
+      { id: "tco_s4", name: "Supernova Explosion", desc: "Ledakan energi & api area luas di sekitar tubuh.", type: "nova", color: "#ef4444", icon: "images/skills/tco_fire.png" }
     ]
   },
 
@@ -60,55 +64,58 @@ const CHARACTER_ROSTER = {
     id: "tdl",
     name: "THE DARK LORD",
     shortName: "TDL",
-    title: "Creator of ViraBots",
-    color: "#e6192e",
-    glowColor: "#ff1a3c",
+    title: "Vira-Band Destroyer",
+    color: "#dc2626",
+    secondaryColor: "#111827",
     hollowHead: true,
-    canFly: true,
-    weapon: "virablade",
-    archetype: "trickster",
+    eyeGlow: "#ef4444",
+    awakenedEyeGlow: "#ff0033",
+    weaponType: "virablade",
     price: 1500,
-    portrait: "images/characters/tdl.png",
-    description: "Stickman merah berongga dengan ViraBand di tangannya. Mampu memanipulasi virus komputer, pedang energi, dan teleportasi.",
-    passiveTraits: ["Flight", "High Durability (+24% Armor)"],
-    allSkillsList: [
-      "Virus Manipulation", "Technology Manipulation", "Energy Projection",
-      "Flight", "Teleportation", "Super Strength", "High Durability"
-    ],
+    icon: "images/skills/tdl_virus.png",
+    description: "Penguasa virus komputer dengan Vira-Blade merah, manipulasi teknologi, teleportasi kilat, dan proyeksi energi penghancur.",
+    awakeningName: "VIRA-BAND UNLEASHED",
+    basicSkill: {
+      id: "tdl_basic",
+      name: "Vira-Blade Cut",
+      type: "dash_melee",
+      color: "#ef4444",
+      icon: "images/skills/tdl_virus.png"
+    },
     skills: [
-      { key: "s1", name: "Virus Manipulation", type: "projectile", icon: "images/skills/virus.png", color: "#ff1a3c", desc: "Meluncurkan kawanan ViraBot & duri virus merah." },
-      { key: "s2", name: "Technology Manipulation", type: "wave", icon: "images/skills/virus.png", color: "#ff4d6d", desc: "Tebasan ViraBlade energi digital berkecepatan tinggi." },
-      { key: "s3", name: "Energy Projection", type: "beam", icon: "images/skills/virus.png", color: "#cc0022", desc: "Meriam plasma merah Vira-Core." },
-      { key: "s4", name: "Teleportation", type: "teleport", icon: "images/skills/virus.png", color: "#ff3355", desc: "Teleportasi instan ke belakang musuh dan menyerang." },
-      { key: "ult", name: "Super Strength", type: "nova_ult", icon: "images/skills/virus.png", color: "#ff002b", desc: "Hantaman Vira-Overload menghancurkan kode arena." }
+      { id: "tdl_s1", name: "Virus Manipulation", desc: "Melepas kubus virus merah yang meledak saat kena.", type: "projectile", color: "#dc2626", icon: "images/skills/tdl_virus.png" },
+      { id: "tdl_s2", name: "Teleportation Strike", desc: "Teleport ke belakang musuh dan menebas.", type: "teleport", color: "#991b1b", icon: "images/skills/tdl_virus.png" },
+      { id: "tdl_s3", name: "Tech Manipulation", desc: "Gelombang kode virus yang meng-stun lawan.", type: "nova", color: "#f87171", icon: "images/skills/tdl_virus.png" },
+      { id: "tdl_s4", name: "Vira-Energy Beam", desc: "Meriam energi gelap merah berdaya hancur tinggi.", type: "beam", color: "#ef4444", icon: "images/skills/tdl_virus.png" }
     ]
   },
 
-  king_orange: {
-    id: "king_orange",
+  ko: {
+    id: "ko",
     name: "KING ORANGE",
     shortName: "KING",
-    title: "Wielder of Command Block Staff",
-    color: "#e65c00",
-    glowColor: "#ff9900",
+    title: "Wielder of the Command Staff",
+    color: "#ea580c",
+    secondaryColor: "#facc15",
     hollowHead: false,
-    canFly: false,
-    weapon: "command_staff",
-    archetype: "zoner",
-    price: 2000,
-    portrait: "images/characters/king_orange.png",
-    description: "Penguasa Nether dengan tongkat Command Block. Mampu memanipulasi blok Minecraft, ikon aplikasi, senjata legendaris, dan realitas.",
-    passiveTraits: ["Staff Power (Jangkauan Melee Luas)", "High Armor (+26%)"],
-    allSkillsList: [
-      "Minecraft Icon Manipulation", "Block Manipulation", "Item Manipulation",
-      "Energy Projection", "Staff Power", "Reality Manipulation (Minecraft World)"
-    ],
+    hasCrown: true,
+    weaponType: "ko_staff",
+    price: 1600,
+    icon: "images/skills/ko_staff.png",
+    description: "Raja dunia Minecraft dengan tongkat ikon Minecraft & Command Block. Mampu memanipulasi blok, item, dan realitas Minecraft.",
+    awakeningName: "DOUBLE MINECRAFT ICON",
+    basicSkill: {
+      id: "ko_basic",
+      name: "Staff Slam",
+      type: "dash_melee",
+      color: "#f97316",
+      icon: "images/skills/ko_staff.png"
+    },
     skills: [
-      { key: "s1", name: "Block Manipulation", type: "projectile", icon: "images/skills/command_block.png", color: "#ff8800", desc: "Melempar blok Obsidian & TNT ke arah bidikan." },
-      { key: "s2", name: "Minecraft Icon Manipulation", type: "projectile", icon: "images/skills/minecraft_icon.png", color: "#55cc44", desc: "Meluncurkan ikon Minecraft raksasa yang berputar." },
-      { key: "s3", name: "Item Manipulation", type: "wave", icon: "images/skills/command_block.png", color: "#33ddff", desc: "Menyerang dengan kombo Diamond Sword & Trident." },
-      { key: "s4", name: "Energy Projection", type: "beam", icon: "images/skills/command_block.png", color: "#ff6600", desc: "Sinar energi Command Block dari ujung tongkat." },
-      { key: "ult", name: "Reality Manipulation (Minecraft World)", type: "nova_ult", icon: "images/skills/command_block.png", color: "#ffaa00", desc: "Staff Power Vortex: menarik musuh & meledakkan realitas Minecraft!" }
+      { id: "ko_s1", name: "Block Manipulation", desc: "Melempar blok Obsidian & Magma raksasa.", type: "projectile", color: "#f97316", icon: "images/skills/minecraft_block.png" },
+      { id: "ko_s2", name: "Item Manipulation", desc: "Tembakan proyektil TNT & Fire Charge beruntun.", type: "rush", color: "#facc15", icon: "images/skills/ko_staff.png" },
+      { id: "ko_s3", name: "Staff Power Beam", desc: "Sinar energi ikon Minecraft dari ujung tongkat.", type: "beam", color: "#fb923c", icon: "images/skills/ko_staff.png" },
+      { id: "ko_s4", name: "Reality Black Hole", desc: "Pusaran realitas Minecraft yang menarik & membanting lawan.", type: "nova", color: "#1e1b4b", icon: "images/skills/ko_staff.png" }
     ]
   },
 
@@ -116,27 +123,27 @@ const CHARACTER_ROSTER = {
     id: "victim",
     name: "VICTIM",
     shortName: "VICTIM",
-    title: "The First Creation",
-    color: "#5f6670",
-    glowColor: "#aeb8c4",
-    hollowHead: false,
-    canFly: false,
-    weapon: "none",
-    archetype: "tactician",
-    price: 1100,
-    portrait: "images/characters/victim.png",
-    description: "Stickman pertama yang selamat dari penghapusan. Mengandalkan kecerdasan taktis, seni bela diri, dan manipulasi alat animasi.",
-    passiveTraits: ["Enhanced Durability (+22% Armor)", "Tactical Counter"],
-    allSkillsList: [
-      "Super Strength", "Combat Skills", "Tactical Intelligence",
-      "Animation Manipulation", "Enhanced Durability"
-    ],
+    title: "The First Stickman",
+    color: "#475569",
+    secondaryColor: "#94a3b8",
+    hollowHead: true,
+    weaponType: "lasso",
+    price: 900,
+    icon: "images/skills/victim_lasso.png",
+    description: "Stickman pertama yang selamat dari penghapusan Animator. Mengandalkan kecerdasan taktis, manipulasi alat animasi, dan kekuatan fisik terlatih.",
+    awakeningName: "ANIMATION MASTER",
+    basicSkill: {
+      id: "vic_basic",
+      name: "Pencil Whip",
+      type: "dash_melee",
+      color: "#64748b",
+      icon: "images/skills/victim_lasso.png"
+    },
     skills: [
-      { key: "s1", name: "Animation Manipulation", type: "stun_projectile", icon: "images/skills/animation_tool.png", color: "#cbd5e1", desc: "Menembakkan Lasso Tool yang mengunci pergerakan musuh sejenak." },
-      { key: "s2", name: "Combat Skills", type: "dash_strike", icon: "images/skills/animation_tool.png", color: "#94a3b8", desc: "Kombo bela diri jarak dekat super presisi." },
-      { key: "s3", name: "Tactical Intelligence", type: "counter_shield", icon: "images/skills/shield.png", color: "#e2e8f0", desc: "Mengaktifkan perisai taktis & meledakkan gelombang balik." },
-      { key: "s4", name: "Super Strength", type: "slam", icon: "images/skills/animation_tool.png", color: "#64748b", desc: "Bantingan kekuatan penuh ke lantai." },
-      { key: "ult", name: "Enhanced Durability", type: "awaken_ult", icon: "images/skills/shield.png", color: "#f8fafc", desc: "Mode Overdrive Box: meningkatkan pertahanan, memulihkan HP & serangan balik." }
+      { id: "vic_s1", name: "Animation Manipulation", desc: "Menjerat lawan dengan tali lasso toolbar dan membantingnya.", type: "projectile", color: "#94a3b8", icon: "images/skills/victim_lasso.png" },
+      { id: "vic_s2", name: "Tactical Intelligence", desc: "Serangan balik presisi tinggi dengan kecepatan penuh.", type: "rush", color: "#cbd5e1", icon: "images/skills/victim_lasso.png" },
+      { id: "vic_s3", name: "Super Strength Slam", desc: "Hantaman berat yang meretakkan tanah arena.", type: "nova", color: "#475569", icon: "images/skills/victim_lasso.png" },
+      { id: "vic_s4", name: "Toolbar Eraser Beam", desc: "Garis seleksi animator yang mengikis HP lawan.", type: "beam", color: "#38bdf8", icon: "images/skills/victim_lasso.png" }
     ]
   },
 
@@ -144,26 +151,28 @@ const CHARACTER_ROSTER = {
     id: "herobrine",
     name: "HEROBRINE",
     shortName: "HEROBRINE",
-    title: "The Mythical Entity",
-    color: "#36251b",
-    glowColor: "#e0f7ff",
+    title: "Supernatural Minecraft Entity",
+    color: "#1e293b",
+    secondaryColor: "#a855f7",
     hollowHead: false,
-    canFly: true,
-    weapon: "none",
-    archetype: "trickster",
-    price: 1800,
-    portrait: "images/characters/herobrine.png",
-    description: "Entitas misterius bermata putih bercahaya. Menguasai teleportasi, bayangan ilusi, manipulasi blok, dan petir supernatural.",
-    passiveTraits: ["Glowing White Eyes", "Supernatural Hover"],
-    allSkillsList: [
-      "Teleportation", "Illusion", "Block Manipulation", "Supernatural Powers"
-    ],
+    whiteEyes: true,
+    weaponType: "none",
+    price: 1400,
+    icon: "images/skills/herobrine_lightning.png",
+    description: "Entitas supranatural bermata putih bercahaya. Ahli teleportasi, ilusi bayangan, manipulasi blok bedrock, dan petir langit.",
+    awakeningName: "SUPERNATURAL OVERLORD",
+    basicSkill: {
+      id: "hb_basic",
+      name: "Shadow Palm",
+      type: "dash_melee",
+      color: "#a855f7",
+      icon: "images/skills/herobrine_lightning.png"
+    },
     skills: [
-      { key: "s1", name: "Teleportation", type: "teleport", icon: "images/skills/herobrine_bolt.png", color: "#e0f7ff", desc: "Menghilang dan muncul di belakang lawan." },
-      { key: "s2", name: "Illusion", type: "clone_rush", icon: "images/skills/herobrine_bolt.png", color: "#90e0ef", desc: "Memanggil klon bayangan ilusi yang menyerbu musuh." },
-      { key: "s3", name: "Block Manipulation", type: "slam", icon: "images/skills/command_block.png", color: "#48cae4", desc: "Memunculkan pilar Bedrock dari bawah tanah." },
-      { key: "s4", name: "Supernatural Powers", type: "projectile", icon: "images/skills/herobrine_bolt.png", color: "#ffffff", desc: "Tembakan petir supernatural bermata putih." },
-      { key: "ult", name: "Supernatural Powers", type: "nova_ult", icon: "images/skills/herobrine_bolt.png", color: "#caf0f8", desc: "Badai Petir Supernatural yang menyambar seluruh arena!" }
+      { id: "hb_s1", name: "Teleportation", desc: "Menghilang dan muncul tepat di dekat musuh.", type: "teleport", color: "#c084fc", icon: "images/skills/herobrine_lightning.png" },
+      { id: "hb_s2", name: "Illusion Rush", desc: "Serangan bayangan berkecepatan tinggi.", type: "rush", color: "#e879f9", icon: "images/skills/herobrine_lightning.png" },
+      { id: "hb_s3", name: "Block Manipulation", desc: "Melempar blok Bedrock & Netherrack.", type: "projectile", color: "#6366f1", icon: "images/skills/minecraft_block.png" },
+      { id: "hb_s4", name: "Supernatural Lightning", desc: "Gelombang petir putih-ungu yang menyambar area.", type: "nova", color: "#f8fafc", icon: "images/skills/herobrine_lightning.png" }
     ]
   },
 
@@ -171,26 +180,27 @@ const CHARACTER_ROSTER = {
     id: "purple",
     name: "PURPLE",
     shortName: "PURPLE",
-    title: "Agile Parkour Archer",
-    color: "#9d4edd",
-    glowColor: "#c77dff",
+    title: "Acrobatic Elytra Warrior",
+    color: "#9333ea",
+    secondaryColor: "#e879f9",
     hollowHead: false,
-    canFly: false,
-    weapon: "bow",
-    archetype: "trickster",
-    price: 850,
-    portrait: "images/characters/purple.png",
-    description: "Stickman ungu yang lincah dengan kemampuan parkour tinggi, busur panah, dan taktik akrobatik.",
-    passiveTraits: ["High Agility (+Speed)", "Parkour Double Jump"],
-    allSkillsList: [
-      "Combat Skills", "Weapon Mastery", "Agility", "Tactical Intelligence", "Parkour"
-    ],
+    weaponType: "purple_sword",
+    price: 750,
+    icon: "images/skills/purple_blade.png",
+    description: "Petarung lincah ahli parkour, penguasaan pedang & panah, serta taktik pertarungan udara akrobatik.",
+    awakeningName: "DRAGON WINGS ASCENSION",
+    basicSkill: {
+      id: "pur_basic",
+      name: "Elytra Dive Kick",
+      type: "dash_melee",
+      color: "#a855f7",
+      icon: "images/skills/purple_blade.png"
+    },
     skills: [
-      { key: "s1", name: "Weapon Mastery", type: "projectile", icon: "images/skills/bow_arrow.png", color: "#c77dff", desc: "Menembakkan panah berkecepatan tinggi sesuai bidikan kepala." },
-      { key: "s2", name: "Parkour", type: "dash_strike", icon: "images/skills/flight.png", color: "#e0aaff", desc: "Lompatan parkour akrobatik diikuti tendangan udara." },
-      { key: "s3", name: "Agility", type: "teleport", icon: "images/skills/flight.png", color: "#9d4edd", desc: "Gerakan menghindar cepat meninggalkan asap ungu." },
-      { key: "s4", name: "Tactical Intelligence", type: "wave", icon: "images/skills/bow_arrow.png", color: "#7b2cbf", desc: "Panah jebakan firework dengan ledakan area." },
-      { key: "ult", name: "Combat Skills", type: "nova_ult", icon: "images/skills/bow_arrow.png", color: "#e0aaff", desc: "Badai panah Elytra & serangan bela diri beruntun!" }
+      { id: "pur_s1", name: "Weapon Mastery", desc: "Tembakan panah ungu & tebasan pedang cepat.", type: "projectile", color: "#c084fc", icon: "images/skills/purple_blade.png" },
+      { id: "pur_s2", name: "Parkour Flip Combo", desc: "Kombo tendangan akrobatik beruntun.", type: "rush", color: "#9333ea", icon: "images/skills/purple_blade.png" },
+      { id: "pur_s3", name: "Agility Air-Dash", desc: "Lompatan jauh di udara untuk menyerang dari atas.", type: "air_dash", color: "#e879f9", icon: "images/skills/purple_blade.png" },
+      { id: "pur_s4", name: "Tactical Dragon Burst", desc: "Ledakan nafas naga ungu di sekitar arena.", type: "nova", color: "#7e22ce", icon: "images/skills/purple_blade.png" }
     ]
   },
 
@@ -198,26 +208,27 @@ const CHARACTER_ROSTER = {
     id: "green",
     name: "GREEN",
     shortName: "GREEN",
-    title: "Martial Artist & Musician",
-    color: "#2ecc58",
-    glowColor: "#69f0ae",
+    title: "Master of Combat & Music",
+    color: "#16a34a",
+    secondaryColor: "#86efac",
     hollowHead: false,
-    canFly: false,
-    weapon: "staff",
-    archetype: "rushdown",
-    price: 800,
-    portrait: "images/characters/green.png",
-    description: "Stickman hijau yang jago bela diri, pancingan/tongkat, dan manipulasi gelombang musik Note Block.",
-    passiveTraits: ["Kung-Fu Combo Speed", "Musical Resonance"],
-    allSkillsList: [
-      "Sound Manipulation (Music)", "Combat Skills", "Agility", "Weapon Skills"
-    ],
+    weaponType: "note_staff",
+    price: 700,
+    icon: "images/skills/green_music.png",
+    description: "Stickman hijau yang memadukan seni bela diri lincah, penguasaan senjata, dan manipulasi gelombang suara musik.",
+    awakeningName: "SYMPHONY OVERDRIVE",
+    basicSkill: {
+      id: "grn_basic",
+      name: "Note Block Jab",
+      type: "dash_melee",
+      color: "#22c55e",
+      icon: "images/skills/green_music.png"
+    },
     skills: [
-      { key: "s1", name: "Sound Manipulation (Music)", type: "projectile", icon: "images/skills/music_note.png", color: "#69f0ae", desc: "Menembakkan gelombang nada musik sonik." },
-      { key: "s2", name: "Weapon Skills", type: "wave", icon: "images/skills/music_note.png", color: "#2ecc58", desc: "Sabetan tongkat bambu & pancingan jarak menengah." },
-      { key: "s3", name: "Agility", type: "dash_strike", icon: "images/skills/flight.png", color: "#00e676", desc: "Tendangan berputar akrobatik." },
-      { key: "s4", name: "Combat Skills", type: "slam", icon: "images/skills/music_note.png", color: "#1de9b6", desc: "Pukulan kung-fu bertenaga dalam." },
-      { key: "ult", name: "Sound Manipulation (Music)", type: "nova_ult", icon: "images/skills/music_note.png", color: "#00ff7f", desc: "Simfoni Note Block raksasa yang menghempaskan musuh!" }
+      { id: "grn_s1", name: "Sound Manipulation", desc: "Menembakkan gelombang not balok sonik.", type: "projectile", color: "#22c55e", icon: "images/skills/green_music.png" },
+      { id: "grn_s2", name: "Combat & Agility", desc: "Serangan kombo bela diri cepat.", type: "rush", color: "#4ade80", icon: "images/skills/green_music.png" },
+      { id: "grn_s3", name: "Weapon Dash", desc: "Terjangan tongkat musik berkecepatan tinggi.", type: "air_dash", color: "#15803d", icon: "images/skills/green_music.png" },
+      { id: "grn_s4", name: "Sonic Bass Shockwave", desc: "Ledakan bass musik yang menggetarkan seluruh layar.", type: "nova", color: "#86efac", icon: "images/skills/green_music.png" }
     ]
   },
 
@@ -225,26 +236,27 @@ const CHARACTER_ROSTER = {
     id: "yellow",
     name: "YELLOW",
     shortName: "YELLOW",
-    title: "Redstone & Tech Engineer",
-    color: "#f5ca18",
-    glowColor: "#ffe548",
+    title: "Redstone & Command Genius",
+    color: "#eab308",
+    secondaryColor: "#ef4444",
     hollowHead: false,
-    canFly: false,
-    weapon: "redstone_staff",
-    archetype: "zoner",
-    price: 850,
-    portrait: "images/characters/yellow.png",
-    description: "Insinyur jenius tim stickman. Menguasai Redstone, meriam otomatis, piston peluncur, dan hacking sistem.",
-    passiveTraits: ["High Max Energy (+115)", "Redstone Tech"],
-    allSkillsList: [
-      "Redstone Manipulation", "Technology Creation", "Engineering", "Hacking"
-    ],
+    weaponType: "redstone_staff",
+    price: 700,
+    icon: "images/skills/yellow_redstone.png",
+    description: "Insinyur jenius ahli Redstone, penciptaan teknologi, dan hacking sistem lawan.",
+    awakeningName: "COMMAND BLOCK MODE",
+    basicSkill: {
+      id: "yel_basic",
+      name: "Redstone Spark",
+      type: "dash_melee",
+      color: "#facc15",
+      icon: "images/skills/yellow_redstone.png"
+    },
     skills: [
-      { key: "s1", name: "Redstone Manipulation", type: "beam", icon: "images/skills/redstone.png", color: "#ff3333", desc: "Menembakkan sinar energi Redstone bertegangan tinggi." },
-      { key: "s2", name: "Technology Creation", type: "turret", icon: "images/skills/redstone.png", color: "#ffaa00", desc: "Membangun Turret Redstone otomatis yang menembaki musuh!" },
-      { key: "s3", name: "Engineering", type: "slam", icon: "images/skills/command_block.png", color: "#ffd60a", desc: "Peluncur Piston mekanik yang melontarkan lawan." },
-      { key: "s4", name: "Hacking", type: "stun_projectile", icon: "images/skills/redstone.png", color: "#ff5555", desc: "Meretas musuh untuk memberi efek stun & gangguan sistem." },
-      { key: "ult", name: "Technology Creation", type: "nova_ult", icon: "images/skills/redstone.png", color: "#ff2222", desc: "Overload Reaktor Redstone & hujan TNT otomatis!" }
+      { id: "yel_s1", name: "Redstone Manipulation", desc: "Menembakkan pulsa listrik Redstone bermuatan tinggi.", type: "projectile", color: "#ef4444", icon: "images/skills/yellow_redstone.png" },
+      { id: "yel_s2", name: "Hacking Pulse", desc: "Meretas sistem musuh hingga terkena stun singkat.", type: "nova", color: "#eab308", icon: "images/skills/yellow_redstone.png" },
+      { id: "yel_s3", name: "Engineering Rush", desc: "Serangan piston mekanik beruntun.", type: "rush", color: "#fde047", icon: "images/skills/yellow_redstone.png" },
+      { id: "yel_s4", name: "Technology Beam", desc: "Meriam laser Command Block berpresisi tinggi.", type: "beam", color: "#f97316", icon: "images/skills/yellow_redstone.png" }
     ]
   },
 
@@ -252,26 +264,27 @@ const CHARACTER_ROSTER = {
     id: "red",
     name: "RED",
     shortName: "RED",
-    title: "Animal Tamer & Fierce Brawler",
-    color: "#eb3434",
-    glowColor: "#ff6b6b",
+    title: "Fierce Animal Tamer",
+    color: "#ef4444",
+    secondaryColor: "#fca5a5",
     hollowHead: false,
-    canFly: false,
-    weapon: "sword",
-    archetype: "rushdown",
-    price: 750,
-    portrait: "images/characters/red.png",
-    description: "Petarung pemberani yang dekat dengan hewan-hewan Minecraft. Mengandalkan serangan jarak dekat buas dan panggilan hewan.",
-    passiveTraits: ["Fierce Brawler", "Animal Spirit Bond"],
-    allSkillsList: [
-      "Animal Control", "Combat Skills", "Agility", "Weapon Skills"
-    ],
+    weaponType: "katana",
+    price: 0,
+    icon: "images/skills/red_wolf.png",
+    description: "Petarung agresif dengan kelincahan tinggi, penguasaan senjata, dan kemampuan memanggil hewan Minecraft untuk membantu bertarung.",
+    awakeningName: "BEAST PACK FURY",
+    basicSkill: {
+      id: "red_basic",
+      name: "Agile Claw Combo",
+      type: "dash_melee",
+      color: "#ef4444",
+      icon: "images/skills/red_wolf.png"
+    },
     skills: [
-      { key: "s1", name: "Animal Control", type: "clone_rush", icon: "images/skills/animal.png", color: "#ff7b54", desc: "Memanggil roh Serigala & Ravager untuk menerjang musuh." },
-      { key: "s2", name: "Weapon Skills", type: "wave", icon: "images/skills/animal.png", color: "#ff3333", desc: "Tebasan pedang ganda beruntun." },
-      { key: "s3", name: "Agility", type: "dash_strike", icon: "images/skills/flight.png", color: "#ff5252", desc: "Lompatan terkaman cepat ke arah target." },
-      { key: "s4", name: "Combat Skills", type: "slam", icon: "images/skills/animal.png", color: "#d90429", desc: "Hantaman tinju brawler penuh tenaga." },
-      { key: "ult", name: "Animal Control", type: "nova_ult", icon: "images/skills/animal.png", color: "#ff4d4d", desc: "Amukan Kawanan Ravager & Piglin yang menggilas arena!" }
+      { id: "red_s1", name: "Animal Control", desc: "Memanggil roh serigala/lebah yang menerjang lawan.", type: "projectile", color: "#f87171", icon: "images/skills/red_wolf.png" },
+      { id: "red_s2", name: "Combat & Weapon Skills", desc: "Tebasan pedang cepat bertubi-tubi.", type: "rush", color: "#dc2626", icon: "images/skills/red_wolf.png" },
+      { id: "red_s3", name: "Agility Pounce", desc: "Lompatan menerkam secepat kilat.", type: "air_dash", color: "#fca5a5", icon: "images/skills/red_wolf.png" },
+      { id: "red_s4", name: "Wild Stampede", desc: "Gelombang serangan kawanan hewan liar.", type: "nova", color: "#b91c1c", icon: "images/skills/red_wolf.png" }
     ]
   },
 
@@ -279,26 +292,29 @@ const CHARACTER_ROSTER = {
     id: "blue",
     name: "BLUE",
     shortName: "BLUE",
-    title: "Master Alchemist & Survivalist",
-    color: "#2d8af5",
-    glowColor: "#64b5f6",
+    title: "Master Alchemist & Archer",
+    color: "#2563eb",
+    secondaryColor: "#93c5fd",
     hollowHead: false,
-    canFly: false,
-    weapon: "bow",
-    archetype: "zoner",
-    price: 750,
-    portrait: "images/characters/blue.png",
-    description: "Ahli ramuan (Potion Brewing) dan alkimia. Mampu melempar ramuan berbahaya sekaligus menyembuhkan diri sendiri.",
-    passiveTraits: ["Alchemist Regeneration", "High Max Energy (+115)"],
-    allSkillsList: [
-      "Potion Brewing", "Alchemy", "Item Usage", "Survival Skills"
-    ],
+    weaponType: "potion",
+    price: 0,
+    icon: "images/skills/blue_potion.png",
+    description: "Ahli meracik ramuan (Alchemy), penggunaan item bertarung, panahan akurat, dan teknik bertahan hidup.",
+    awakeningName: "NETHER WART OVERCHARGE",
+    basicSkill: {
+      id: "blu_basic",
+      name: "Nether Wart Strike",
+      type: "dash_melee",
+      color: "#3b82f6",
+      icon: "images/skills/blue_potion.png"
+    },
     skills: [
-      { key: "s1", name: "Potion Brewing", type: "projectile", icon: "images/skills/potion.png", color: "#3b82f6", desc: "Melempar Splash Potion of Harming ke arah bidikan." },
-      { key: "s2", name: "Alchemy", type: "heal_buff", icon: "images/skills/potion.png", color: "#38bdf8", desc: "Meminum Ramuan Penyembuh & Kecepatan (Heal HP + Buff)." },
-      { key: "s3", name: "Item Usage", type: "projectile", icon: "images/skills/bow_arrow.png", color: "#60a5fa", desc: "Kombo panah & Fire Charge bertubi-tubi." },
-      { key: "s4", name: "Survival Skills", type: "slam", icon: "images/skills/shield.png", color: "#2563eb", desc: "Bantingan taktis bertahan hidup & gelombang perisai." },
-      { key: "ult", name: "Potion Brewing", type: "nova_ult", icon: "images/skills/potion.png", color: "#00b4d8", desc: "Hujan Ramuan Alkimia & ledakan Nether Wart!" }
+      { id: "blu_s1", name: "Potion Brewing", desc: "Melempar Splash Potion of Harming ke arah lawan.", type: "projectile", color: "#8b5cf6", icon: "images/skills/blue_potion.png" },
+      { id: "blu_s2", name: "Alchemy Elixir", desc: "Memulihkan sebagian HP & meningkatkan energi!", type: "heal", color: "#22c55e", icon: "images/skills/blue_potion.png" },
+      { id: "blu_s3", name: "Item Usage Volley", desc: "Tembakan panah & ramuan beruntun.", type: "rush", color: "#60a5fa", icon: "images/skills/blue_potion.png" },
+      { id: "blu_s4", name: "Survival Cauldron Blast", desc: "Ledakan alkimia biru yang mendorong musuh jauh.", type: "nova", color: "#2563eb", icon: "images/skills/blue_potion.png" }
     ]
   }
 };
+
+const CHARACTER_LIST = Object.values(CHARACTERS);

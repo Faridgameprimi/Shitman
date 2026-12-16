@@ -1,127 +1,93 @@
-// keybind.js - Kontrol Keyboard & Mouse PC (Terpisah dari Analog Mobile)
-const KeybindManager = (() => {
-  const DEFAULT_BINDS = {
-    left: "KeyA",
-    right: "KeyD",
-    jump: "KeyW",
-    block: "KeyS",
-    attack: "KeyJ",
-    heavy: "KeyK",
-    s1: "Digit1",
-    s2: "Digit2",
-    s3: "Digit3",
-    s4: "Digit4",
-    ult: "Digit5"
-  };
+// keybind.js - PC Keyboard Controls & Mouse Head/Skill Aiming
+const PCKeybinds = (() => {
+  const keys = {};
+  let mouseScreenX = 640;
+  let mouseScreenY = 360;
+  let enabled = false;
+  let callbacks = null;
 
-  let binds = { ...DEFAULT_BINDS };
-  const keysDown = new Set();
-  const mouse = { x: 640, y: 360, active: false };
-  let actionCallback = null;
+  function init(canvas, actionCallbacks) {
+    callbacks = actionCallbacks;
 
-  function loadFromUser() {
-    const user = DataManager.getCurrentUser();
-    if (user && user.keybinds) {
-      binds = { ...DEFAULT_BINDS, ...user.keybinds };
-    } else {
-      binds = { ...DEFAULT_BINDS };
-    }
-  }
+    window.addEventListener("keydown", (e) => {
+      if (!enabled) return;
+      const code = e.code;
+      if (["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Space"].includes(code)) {
+        e.preventDefault();
+      }
+      if (!keys[code]) {
+        keys[code] = true;
+        handleKeyPress(code);
+      }
+    });
 
-  function saveToUser() {
-    DataManager.updateCurrentUser(u => {
-      u.keybinds = { ...binds };
+    window.addEventListener("keyup", (e) => {
+      keys[e.code] = false;
+    });
+
+    canvas.addEventListener("mousemove", (e) => {
+      const rect = canvas.getBoundingClientRect();
+      mouseScreenX = ((e.clientX - rect.left) / rect.width) * canvas.width;
+      mouseScreenY = ((e.clientY - rect.top) / rect.height) * canvas.height;
+    });
+
+    canvas.addEventListener("mousedown", (e) => {
+      if (!enabled || !callbacks) return;
+      const rect = canvas.getBoundingClientRect();
+      mouseScreenX = ((e.clientX - rect.left) / rect.width) * canvas.width;
+      mouseScreenY = ((e.clientY - rect.top) / rect.height) * canvas.height;
+
+      if (e.button === 0) callbacks.onPunch();
+      if (e.button === 2) callbacks.onKick();
+    });
+
+    canvas.addEventListener("contextmenu", (e) => {
+      if (enabled) e.preventDefault();
     });
   }
 
-  function setBind(action, code) {
-    binds[action] = code;
-    saveToUser();
+  function handleKeyPress(code) {
+    if (!callbacks) return;
+    if (code === "KeyW" || code === "ArrowUp" || code === "Space") callbacks.onJump();
+    else if (code === "KeyJ") callbacks.onPunch();
+    else if (code === "KeyK") callbacks.onKick();
+    else if (code === "KeyU" || code === "KeyQ") callbacks.onSkill("basic");
+    else if (code === "Digit1" || code === "KeyZ") callbacks.onSkill("s1");
+    else if (code === "Digit2" || code === "KeyX") callbacks.onSkill("s2");
+    else if (code === "Digit3" || code === "KeyC") callbacks.onSkill("s3");
+    else if (code === "Digit4" || code === "KeyV") callbacks.onSkill("s4");
+    else if (code === "KeyR") callbacks.onAwaken();
   }
 
-  function getBinds() {
-    return { ...binds };
-  }
+  function update(player, canvas) {
+    if (!enabled || !player) return;
 
-  function resetBinds() {
-    binds = { ...DEFAULT_BINDS };
-    saveToUser();
-  }
-
-  function formatKeyCode(code) {
-    return code
-      .replace("Key", "")
-      .replace("Digit", "")
-      .replace("Arrow", "↑↓←→ ");
-  }
-
-  function init(canvas, onAction) {
-    actionCallback = onAction;
-    loadFromUser();
-
-    window.addEventListener("keydown", e => {
-      // Abaikan saat mengetik di input form
-      if (["INPUT", "TEXTAREA", "SELECT"].includes(document.activeElement.tagName)) return;
-      keysDown.add(e.code);
-
-      if (!actionCallback) return;
-      if (e.code === binds.jump || e.code === "Space" || e.code === "ArrowUp") actionCallback("jump");
-      if (e.code === binds.attack) actionCallback("attack");
-      if (e.code === binds.heavy) actionCallback("heavy");
-      if (e.code === binds.s1) actionCallback("s1");
-      if (e.code === binds.s2) actionCallback("s2");
-      if (e.code === binds.s3) actionCallback("s3");
-      if (e.code === binds.s4) actionCallback("s4");
-      if (e.code === binds.ult) actionCallback("ult");
-    });
-
-    window.addEventListener("keyup", e => {
-      keysDown.delete(e.code);
-    });
-
-    if (canvas) {
-      canvas.addEventListener("mousemove", e => {
-        const rect = canvas.getBoundingClientRect();
-        const scaleX = canvas.width / rect.width;
-        const scaleY = canvas.height / rect.height;
-        mouse.x = (e.clientX - rect.left) * scaleX;
-        mouse.y = (e.clientY - rect.top) * scaleY;
-        mouse.active = true;
-      });
-
-      canvas.addEventListener("mousedown", e => {
-        if (!actionCallback) return;
-        const rect = canvas.getBoundingClientRect();
-        mouse.x = (e.clientX - rect.left) * (canvas.width / rect.width);
-        mouse.y = (e.clientY - rect.top) * (canvas.height / rect.height);
-        mouse.active = true;
-        if (e.button === 0) actionCallback("attack");
-        if (e.button === 2) actionCallback("heavy");
-      });
-
-      canvas.addEventListener("contextmenu", e => e.preventDefault());
-    }
-  }
-
-  function getMovementState() {
     let moveX = 0;
-    if (keysDown.has(binds.left) || keysDown.has("ArrowLeft")) moveX -= 1;
-    if (keysDown.has(binds.right) || keysDown.has("ArrowRight")) moveX += 1;
-    const blocking = keysDown.has(binds.block) || keysDown.has("ArrowDown");
-    return { moveX, blocking };
-  }
+    if (keys["KeyA"] || keys["ArrowLeft"]) moveX -= 1;
+    if (keys["KeyD"] || keys["ArrowRight"]) moveX += 1;
 
-  function getMouseAim() {
-    return mouse;
+    let dirY = 0;
+    if (keys["KeyW"] || keys["ArrowUp"]) dirY -= 1;
+    if (keys["KeyS"] || keys["ArrowDown"]) dirY += 1;
+
+    const blocking = Boolean(keys["ShiftLeft"] || keys["ShiftRight"] || keys["KeyL"]);
+
+    player.moveInputX = moveX;
+    player.moveInputY = dirY;
+    player.setBlock(blocking);
+
+    // PC Mouse Head Aiming: rotates head & skill trajectory directly toward cursor
+    const worldPos = FightCamera.screenToWorld(mouseScreenX, mouseScreenY, canvas.width, canvas.height);
+    const headOriginY = player.y - 110;
+    player.aimAngle = Math.atan2(worldPos.y - headOriginY, worldPos.x - player.x);
+    if (Math.abs(moveX) === 0) {
+      player.facing = Math.cos(player.aimAngle) >= 0 ? 1 : -1;
+    }
   }
 
   return {
     init,
-    getBinds,
-    setBind,
-    resetBinds,
-    formatKeyCode,
-    getMovementState,
-    getMouseAim
+    setEnabled: (val) => { enabled = Boolean(val); },
+    update
   };
 })();

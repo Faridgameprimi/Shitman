@@ -1,163 +1,177 @@
-// analog.js - Analog Virtual Mobile, Tombol Skill & Touch Screen Head-Aiming
-const MobileAnalogManager = (() => {
-  let enabled = false;
-  let stickVec = { x: 0, y: 0 };
-  let blocking = false;
-  let touchAim = { x: 640, y: 360, active: false };
-  let jumpCooldown = 0;
-  let actionCallback = null;
+// analog.js - Separate Mobile Touch Controls:
+// Supports Mode 1 (Auto-Aim + 1 Movement Analog) AND Mode 2 (2 Analogs: Move + Manual Head/Skill Aim) + Touch Screen Aiming
+const MobileAnalog = (() => {
+  let moveVec = { x: 0, y: 0 };
+  let aimVec = { x: 1, y: 0, active: false };
+  let isBlocking = false;
+  let callbacks = null;
 
-  function isTouchDevice() {
-    return ("ontouchstart" in window) || (navigator.maxTouchPoints > 0);
-  }
+  function setupJoystick(zoneId, knobId, onChange) {
+    const zone = document.getElementById(zoneId);
+    const knob = document.getElementById(knobId);
+    if (!zone || !knob) return;
 
-  function init(canvas, onAction) {
-    actionCallback = onAction;
-    enabled = isTouchDevice();
-    syncVisibility();
+    let activeTouchId = null;
+    const maxRadius = 42;
 
-    const base = document.getElementById("mobile-analog-base");
-    const knob = document.getElementById("mobile-analog-knob");
-
-    if (base && knob) {
-      let dragging = false;
-      const maxRadius = 46;
-
-      const updateStick = (clientX, clientY) => {
-        const rect = base.getBoundingClientRect();
-        const cx = rect.left + rect.width / 2;
-        const cy = rect.top + rect.height / 2;
-        let dx = clientX - cx;
-        let dy = clientY - cy;
-        const dist = Math.hypot(dx, dy);
-        if (dist > maxRadius) {
-          dx = (dx / dist) * maxRadius;
-          dy = (dy / dist) * maxRadius;
-        }
-        knob.style.transform = `translate(${dx}px, ${dy}px)`;
-        stickVec.x = dx / maxRadius;
-        stickVec.y = dy / maxRadius;
-
-        // Tarik analog ke atas = lompat / terbang
-        if (stickVec.y < -0.58 && jumpCooldown <= 0 && actionCallback) {
-          actionCallback("jump");
-          jumpCooldown = 14;
-        }
-        // Tarik analog ke bawah = block / jongkok
-        blocking = stickVec.y > 0.52;
-      };
-
-      const resetStick = () => {
-        dragging = false;
-        stickVec.x = 0;
-        stickVec.y = 0;
-        blocking = false;
-        knob.style.transform = "translate(0px, 0px)";
-      };
-
-      base.addEventListener("touchstart", e => {
-        e.preventDefault();
-        dragging = true;
-        const t = e.changedTouches[0];
-        updateStick(t.clientX, t.clientY);
-      }, { passive: false });
-
-      base.addEventListener("touchmove", e => {
-        e.preventDefault();
-        if (!dragging) return;
-        const t = e.changedTouches[0];
-        updateStick(t.clientX, t.clientY);
-      }, { passive: false });
-
-      base.addEventListener("touchend", resetStick);
-      base.addEventListener("touchcancel", resetStick);
-
-      // Dukungan mouse agar bisa diuji juga di browser PC
-      base.addEventListener("mousedown", e => {
-        dragging = true;
-        updateStick(e.clientX, e.clientY);
-      });
-      window.addEventListener("mousemove", e => {
-        if (dragging) updateStick(e.clientX, e.clientY);
-      });
-      window.addEventListener("mouseup", () => {
-        if (dragging) resetStick();
-      });
+    function updateFromClient(clientX, clientY) {
+      const rect = zone.getBoundingClientRect();
+      const cx = rect.left + rect.width * 0.5;
+      const cy = rect.top + rect.height * 0.5;
+      let dx = clientX - cx;
+      let dy = clientY - cy;
+      const dist = Math.hypot(dx, dy);
+      if (dist > maxRadius) {
+        dx = (dx / dist) * maxRadius;
+        dy = (dy / dist) * maxRadius;
+      }
+      knob.style.transform = `translate(${dx}px, ${dy}px)`;
+      onChange(dx / maxRadius, dy / maxRadius, true);
     }
 
-    // Bind tombol-tombol aksi mobile (ATK, HVY, BLK, S1..S4, ULT)
-    document.querySelectorAll("[data-mobile-act]").forEach(btn => {
-      const act = btn.getAttribute("data-mobile-act");
-      const fire = e => {
-        e.preventDefault();
-        if (act === "block") {
-          blocking = true;
-          return;
+    function resetKnob() {
+      activeTouchId = null;
+      knob.style.transform = "translate(0px, 0px)";
+      onChange(0, 0, false);
+    }
+
+    zone.addEventListener("touchstart", (e) => {
+      e.preventDefault();
+      const t = e.changedTouches[0];
+      activeTouchId = t.identifier;
+      updateFromClient(t.clientX, t.clientY);
+    }, { passive: false });
+
+    zone.addEventListener("touchmove", (e) => {
+      e.preventDefault();
+      for (let i = 0; i < e.changedTouches.length; i++) {
+        const t = e.changedTouches[i];
+        if (t.identifier === activeTouchId) {
+          updateFromClient(t.clientX, t.clientY);
         }
-        if (actionCallback) actionCallback(act);
-      };
-      btn.addEventListener("touchstart", fire, { passive: false });
-      btn.addEventListener("mousedown", fire);
-      if (act === "block") {
-        btn.addEventListener("touchend", () => { blocking = false; });
-        btn.addEventListener("mouseup", () => { blocking = false; });
+      }
+    }, { passive: false });
+
+    zone.addEventListener("touchend", (e) => {
+      for (let i = 0; i < e.changedTouches.length; i++) {
+        if (e.changedTouches[i].identifier === activeTouchId) {
+          resetKnob();
+        }
       }
     });
 
-    // Touch Screen pada layar arena untuk mengarahkan kepala & skill stickman!
-    if (canvas) {
-      const handleTouchAim = e => {
-        if (!e.touches || e.touches.length === 0) return;
-        const t = e.touches[0];
-        const rect = canvas.getBoundingClientRect();
-        touchAim.x = (t.clientX - rect.left) * (canvas.width / rect.width);
-        touchAim.y = (t.clientY - rect.top) * (canvas.height / rect.height);
-        touchAim.active = true;
-      };
-      canvas.addEventListener("touchstart", handleTouchAim, { passive: true });
-      canvas.addEventListener("touchmove", handleTouchAim, { passive: true });
-    }
+    zone.addEventListener("touchcancel", resetKnob);
   }
 
-  function tick() {
-    if (jumpCooldown > 0) jumpCooldown--;
-  }
+  function init(canvas, actionCallbacks) {
+    callbacks = actionCallbacks;
 
-  function setEnabled(val) {
-    enabled = Boolean(val);
-    syncVisibility();
-  }
+    // Left Analog: Movement & Directional Punch/Kick
+    setupJoystick("moveAnalogZone", "moveAnalogKnob", (nx, ny) => {
+      moveVec.x = Math.abs(nx) > 0.18 ? nx : 0;
+      moveVec.y = Math.abs(ny) > 0.25 ? ny : 0;
+    });
 
-  function toggle() {
-    setEnabled(!enabled);
-    return enabled;
-  }
+    // Right Analog: Head & Skill Aiming (visible when 2-Analog Mode is enabled)
+    setupJoystick("aimAnalogZone", "aimAnalogKnob", (nx, ny, active) => {
+      if (active && Math.hypot(nx, ny) > 0.15) {
+        aimVec.x = nx;
+        aimVec.y = ny;
+        aimVec.active = true;
+      } else {
+        aimVec.active = false;
+      }
+    });
 
-  function isEnabled() {
-    return enabled;
-  }
+    // Direct touch drag on canvas to aim head toward touched target
+    canvas.addEventListener("touchstart", (e) => {
+      const settings = GameData.getSettings();
+      if (!settings.mobileDualAnalog) return;
+      const t = e.touches[0];
+      const rect = canvas.getBoundingClientRect();
+      const sx = ((t.clientX - rect.left) / rect.width) * canvas.width;
+      const sy = ((t.clientY - rect.top) / rect.height) * canvas.height;
+      const world = FightCamera.screenToWorld(sx, sy, canvas.width, canvas.height);
+      if (callbacks && callbacks.getPlayer) {
+        const p = callbacks.getPlayer();
+        if (p) {
+          const ang = Math.atan2(world.y - (p.y - 110), world.x - p.x);
+          aimVec.x = Math.cos(ang);
+          aimVec.y = Math.sin(ang);
+          aimVec.active = true;
+        }
+      }
+    }, { passive: true });
 
-  function syncVisibility() {
-    const hud = document.getElementById("mobile-controls-layer");
-    if (hud) {
-      hud.classList.toggle("hidden", !enabled);
-    }
-  }
-
-  function getState() {
-    return {
-      moveX: Math.abs(stickVec.x) > 0.18 ? stickVec.x : 0,
-      blocking,
-      touchAim
+    // Bind Mobile Action Buttons
+    const bindBtn = (id, fn) => {
+      const el = document.getElementById(id);
+      if (!el) return;
+      el.addEventListener("touchstart", (e) => {
+        e.preventDefault();
+        fn();
+      }, { passive: false });
+      el.addEventListener("click", (e) => {
+        e.preventDefault();
+        fn();
+      });
     };
+
+    bindBtn("mBtnJump", () => callbacks && callbacks.onJump());
+    bindBtn("mBtnPunch", () => callbacks && callbacks.onPunch());
+    bindBtn("mBtnKick", () => callbacks && callbacks.onKick());
+    bindBtn("mBtnBasic", () => callbacks && callbacks.onSkill("basic"));
+    bindBtn("mBtnS1", () => callbacks && callbacks.onSkill("s1"));
+    bindBtn("mBtnS2", () => callbacks && callbacks.onSkill("s2"));
+    bindBtn("mBtnS3", () => callbacks && callbacks.onSkill("s3"));
+    bindBtn("mBtnS4", () => callbacks && callbacks.onSkill("s4"));
+    bindBtn("mBtnAwaken", () => callbacks && callbacks.onAwaken());
+
+    const blockBtn = document.getElementById("mBtnBlock");
+    if (blockBtn) {
+      blockBtn.addEventListener("touchstart", (e) => { e.preventDefault(); isBlocking = true; }, { passive: false });
+      blockBtn.addEventListener("touchend", () => { isBlocking = false; });
+      blockBtn.addEventListener("mousedown", () => { isBlocking = true; });
+      blockBtn.addEventListener("mouseup", () => { isBlocking = false; });
+    }
   }
 
-  return {
-    init,
-    tick,
-    setEnabled,
-    toggle,
-    isEnabled,
-    getState
-  };
+  function update(player, opponent) {
+    if (!player) return;
+    const settings = GameData.getSettings();
+    const isTouchDevice = ("ontouchstart" in window) || navigator.maxTouchPoints > 0 || window.innerWidth <= 960;
+
+    // Show/hide Right Aim Analog based on Dual Analog Setting
+    const aimZone = document.getElementById("aimAnalogZone");
+    if (aimZone) {
+      aimZone.style.display = settings.mobileDualAnalog ? "flex" : "none";
+    }
+
+    if (isTouchDevice) {
+      player.moveInputX = moveVec.x;
+      player.moveInputY = moveVec.y;
+      if (isBlocking) player.setBlock(true);
+      else if (player.isBlocking && !isBlocking) player.setBlock(false);
+
+      if (!settings.mobileDualAnalog) {
+        // MODE 1: Mobile Auto-Aim (Head automatically locks onto enemy!)
+        if (opponent) {
+          const dx = opponent.x - player.x;
+          const dy = (opponent.y - 95) - (player.y - 110);
+          player.aimAngle = Math.atan2(dy, dx);
+          if (Math.abs(moveVec.x) < 0.1) {
+            player.facing = dx >= 0 ? 1 : -1;
+          }
+        }
+      } else {
+        // MODE 2: Dual Analog Manual Head & Skill Aim
+        if (aimVec.active) {
+          player.aimAngle = Math.atan2(aimVec.y, aimVec.x);
+          player.facing = aimVec.x >= 0 ? 1 : -1;
+        }
+      }
+    }
+  }
+
+  return { init, update };
 })();
