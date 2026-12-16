@@ -1,0 +1,242 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Animator vs. Stickman: Shadow Arena (Alan Becker)</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+
+  <!-- 1. HALAMAN LOGIN & REGISTER -->
+  <section id="auth-screen" class="auth-wrapper">
+    <div class="auth-card">
+      <h1>ANIMATOR VS. STICKMAN</h1>
+      <p class="sub">2D Shadow Fight Style • Alan Becker Universe</p>
+      <input type="text" id="auth-username" placeholder="Username (contoh: AlanPlayer)" autocomplete="off" />
+      <input type="password" id="auth-password" placeholder="Password" />
+      <div class="auth-btn-row">
+        <button id="btn-login" class="btn-primary">LOGIN</button>
+        <button id="btn-register" class="btn-secondary">REGISTER</button>
+      </div>
+      <p id="auth-message"></p>
+    </div>
+  </section>
+
+  <!-- 2. MAIN MENU & LOBBY -->
+  <section id="main-menu-screen" class="hidden">
+    <header class="top-bar">
+      <div class="player-stats-strip">
+        <span class="stat-chip">👤 <b id="hud-username">Player</b></span>
+        <span class="stat-chip">⭐ <b id="hud-level">Lv. 1</b></span>
+        <div class="xp-box">
+          <div class="xp-fill" id="hud-xp-fill"></div>
+          <span id="hud-xp-text">0 / 250 XP</span>
+        </div>
+        <span class="stat-chip">💰 <b id="hud-money">500 🪙</b></span>
+        <span class="stat-chip">解锁 <b id="hud-unlocked">1 / 11</b></span>
+      </div>
+      <div class="top-actions">
+        <button id="btn-toggle-controls" class="btn-secondary small">⌨️ Kontrol: PC Keybind</button>
+        <button id="btn-open-dev" class="btn-dev">🛠️ Developer Panel</button>
+        <button id="btn-logout" class="btn-danger small">Logout</button>
+      </div>
+    </header>
+
+    <nav class="nav-tabs">
+      <button class="active" data-nav="arena">⚔️ Arena Fight & Training</button>
+      <button data-nav="shop">🛒 Toko Stickman & Cosmetics</button>
+      <button data-nav="info">📖 Info Karakter & Skill</button>
+      <button data-nav="controls">🎮 Pengaturan Keybind</button>
+    </nav>
+
+    <!-- TAB ARENA -->
+    <div id="panel-arena" class="menu-panel">
+      <div class="versus-layout">
+        <div class="box-card">
+          <h3>1. Pilih Karakter Stickman Kamu</h3>
+          <div id="player-char-grid" class="char-grid"></div>
+          <div id="selected-char-preview" class="preview-strip" style="margin-top:14px;"></div>
+        </div>
+
+        <div class="box-card">
+          <h3>2. Pilih Lawan (Bot) & Tingkat Kesulitan</h3>
+          <div id="enemy-char-grid" class="char-grid"></div>
+
+          <h3 style="margin-top:16px;">Mode Kesulitan Bot</h3>
+          <div class="diff-row">
+            <button data-diff="easy">Easy</button>
+            <button data-diff="normal" class="active">Normal</button>
+            <button data-diff="hard">Hard</button>
+            <button data-diff="impossible">Impossible</button>
+          </div>
+
+          <div style="display:flex; gap:10px; flex-wrap:wrap;">
+            <button id="btn-start-fight" class="btn-primary" style="flex:1;">⚔️ MULAI BERTARUNG (VS BOT)</button>
+            <button id="btn-start-training" class="btn-secondary">🎯 MODE TRAINING</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="box-card">
+        <h3>3. Pilih Latar Belakang Arena (Background)</h3>
+        <div id="stage-selector-row" class="stage-row"></div>
+      </div>
+    </div>
+
+    <!-- TAB SHOP -->
+    <div id="panel-shop" class="menu-panel hidden">
+      <div class="box-card">
+        <h3>🛒 Beli Karakter Stickman (Gunakan Koin Hasil Pertarungan)</h3>
+        <div id="shop-characters-grid" class="shop-grid"></div>
+      </div>
+      <div class="box-card">
+        <h3>✨ Toko Cosmetics Stickman</h3>
+        <div id="shop-cosmetics-grid" class="shop-grid"></div>
+      </div>
+    </div>
+
+    <!-- TAB INFO STICKMAN -->
+    <div id="panel-info" class="menu-panel hidden">
+      <div id="info-stickman-grid" class="info-grid"></div>
+    </div>
+
+    <!-- TAB KEYBIND SETTINGS -->
+    <div id="panel-controls" class="menu-panel hidden">
+      <div class="box-card" style="max-width:560px; margin:0 auto;">
+        <h3>🎮 Kustomisasi Keybind PC (Arahkan Kepala & Skill dengan Mouse)</h3>
+        <p class="card-sub" style="margin-bottom:12px;">Gerakkan kursor mouse di arena untuk mengarahkan kepala stickman dan menembakkan skill ke arah musuh.</p>
+        <div id="keybind-settings-list"></div>
+        <button class="btn-secondary small" onclick="KeybindManager.resetBinds(); alert('Keybind di-reset ke default!');">Reset Keybind Default</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- 3. ARENA PERTARUNGAN 2D -->
+  <section id="battle-screen" class="hidden">
+    <div class="battle-hud-top">
+      <div class="fighter-hud">
+        <div style="display:flex; justify-content:space-between; font-size:0.85rem;">
+          <b id="p1-hud-name">Player</b>
+          <span id="p1-hp-text">1000 / 1000</span>
+        </div>
+        <div class="hp-track"><div class="hp-fill" id="p1-hp-bar" style="width:100%"></div></div>
+        <div class="en-track"><div class="en-fill" id="p1-en-bar" style="width:50%"></div></div>
+      </div>
+
+      <div class="hud-center-box">
+        <div id="match-timer">99</div>
+        <div id="combo-banner" class="hidden">2 HIT COMBO!</div>
+        <button id="btn-exit-battle" class="btn-danger small" style="margin-top:6px;">Keluar</button>
+      </div>
+
+      <div class="fighter-hud right">
+        <div style="display:flex; justify-content:space-between; font-size:0.85rem;">
+          <span id="p2-hp-text">1000 / 1000</span>
+          <b id="p2-hud-name">Bot</b>
+        </div>
+        <div class="hp-track"><div class="hp-fill enemy" id="p2-hp-bar" style="width:100%"></div></div>
+        <div class="en-track"><div class="en-fill" id="p2-en-bar" style="width:50%"></div></div>
+      </div>
+    </div>
+
+    <!-- Toolbar Khusus Training Mode -->
+    <div id="training-toolbar" class="training-bar hidden">
+      <b>🎯 TRAINING:</b>
+      <label><input type="checkbox" id="tr-inf-hp" checked /> Infinite HP</label>
+      <label><input type="checkbox" id="tr-inf-en" checked /> Infinite Energy</label>
+      <label><input type="checkbox" id="tr-dummy-ai" /> Aktifkan Bot AI</label>
+      <button id="tr-reset" class="btn-secondary small">Reset Posisi & HP</button>
+    </div>
+
+    <canvas id="battle-canvas" width="1280" height="720"></canvas>
+
+    <!-- Skill Bar PC -->
+    <div id="pc-skill-bar" class="pc-skill-bar"></div>
+
+    <!-- Analog Virtual Mobile & Touch Aim -->
+    <div id="mobile-controls-layer" class="hidden">
+      <div id="mobile-analog-base" class="analog-zone">
+        <div id="mobile-analog-knob" class="analog-knob"></div>
+      </div>
+      <div class="mobile-buttons-pad">
+        <button class="mob-btn" data-mobile-act="s1">S1</button>
+        <button class="mob-btn" data-mobile-act="s2">S2</button>
+        <button class="mob-btn" data-mobile-act="s3">S3</button>
+        <button class="mob-btn" data-mobile-act="s4">S4</button>
+        <button class="mob-btn" data-mobile-act="block">BLK</button>
+        <button class="mob-btn" data-mobile-act="attack">ATK</button>
+        <button class="mob-btn" data-mobile-act="heavy">HVY</button>
+        <button class="mob-btn ult" data-mobile-act="ult">ULT</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- 4. MODAL HASIL PERTARUNGAN -->
+  <div id="result-modal" class="modal-backdrop hidden">
+    <div class="modal-box" style="max-width:420px; text-align:center;">
+      <h2 id="result-title" style="font-size:2rem; margin-bottom:12px;">VICTORY!</h2>
+      <div id="result-rewards" style="margin-bottom:18px; line-height:1.7;"></div>
+      <div style="display:flex; gap:10px; justify-content:center;">
+        <button id="btn-rematch" class="btn-primary">Main Lagi</button>
+        <button id="btn-result-menu" class="btn-secondary">Kembali ke Menu</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 5. DEVELOPER PANEL MODAL -->
+  <div id="dev-modal" class="modal-backdrop hidden">
+    <div class="modal-box">
+      <div class="modal-header">
+        <h3>🛠️ Developer Control Panel</h3>
+        <button id="btn-close-dev" class="btn-danger small">Tutup</button>
+      </div>
+
+      <div id="dev-auth-box">
+        <p class="card-sub" style="margin-bottom:10px;">Masukkan akun Developer untuk mengakses pengaturan damage, background, dan data pemain.</p>
+        <input type="text" id="dev-user-in" placeholder="Developer Username" style="width:100%; padding:10px; margin-bottom:8px; background:#0b0f19; border:1px solid #334155; color:#fff; border-radius:8px;" />
+        <input type="password" id="dev-pass-in" placeholder="Developer Password" style="width:100%; padding:10px; margin-bottom:10px; background:#0b0f19; border:1px solid #334155; color:#fff; border-radius:8px;" />
+        <button id="btn-dev-login" class="btn-dev">Buka Developer Panel</button>
+      </div>
+
+      <div id="dev-content-box" class="hidden">
+        <div class="dev-tabs">
+          <button class="active" data-dev-tab="damage">⚔️ Damage & HP</button>
+          <button data-dev-tab="background">🖼️ Background Arena</button>
+          <button data-dev-tab="accounts">👥 Data Akun Pemain</button>
+        </div>
+
+        <div id="dev-tab-damage" class="dev-tab-body">
+          <label>Pilih Karakter: <select id="dev-char-select"></select></label>
+          <div id="dev-stats-form"></div>
+        </div>
+
+        <div id="dev-tab-background" class="dev-tab-body hidden">
+          <div id="dev-bg-list"></div>
+          <label style="display:block; margin-top:10px;">Atau Custom Background URL (PNG/JPG):
+            <input type="text" id="dev-custom-bg-url" placeholder="https://..." style="width:100%;" />
+          </label>
+          <button id="dev-save-bg" class="btn-primary small" style="margin-top:8px;">Simpan Background</button>
+        </div>
+
+        <div id="dev-tab-accounts" class="dev-tab-body hidden">
+          <div id="dev-accounts-list"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Load semua file modular -->
+  <script src="data.js"></script>
+  <script src="damage.js"></script>
+  <script src="characters.js"></script>
+  <script src="backgrounds.js"></script>
+  <script src="physics.js"></script>
+  <script src="keybind.js"></script>
+  <script src="analog.js"></script>
+  <script src="shop.js"></script>
+  <script src="bot.js"></script>
+  <script src="devpanel.js"></script>
+  <script src="game.js"></script>
+</body>
+</html>
