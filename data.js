@@ -6,6 +6,7 @@ const GameData = (() => {
 
   const DEFAULT_SETTINGS = {
     mobileDualAnalog: false,
+    controlMode: "hybrid", // analog | keybind | hybrid
     soundEnabled: true,
     musicEnabled: true,
     selectedStage: "desktop_arena",
@@ -90,6 +91,7 @@ const GameData = (() => {
     root.style.setProperty("--skill-scale", skScale.toFixed(3));
     root.style.setProperty("--control-opacity", opacity.toFixed(2));
     document.body.setAttribute("data-gfx", s.graphicsQuality || "balanced");
+    document.body.setAttribute("data-control-mode", s.controlMode || "hybrid");
   }
 
   function getCurrentUsername() {

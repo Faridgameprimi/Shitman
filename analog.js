@@ -170,6 +170,12 @@ const MobileAnalog = (() => {
   function update(player, opponent) {
     if (!player) return;
     const settings = GameData.getSettings();
+    if (settings.controlMode === "keybind") {
+      player.moveInputX = 0;
+      player.moveInputY = 0;
+      player.setBlock(false);
+      return;
+    }
     const aimZone = document.getElementById("aimAnalogZone");
     if (aimZone) {
       const want = settings.mobileDualAnalog ? "flex" : "none";

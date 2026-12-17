@@ -82,6 +82,8 @@ const PCKeybinds = (() => {
 
   function update(player, canvas) {
     if (!enabled || !player) return;
+    const controlMode = GameData.getSettings().controlMode || "hybrid";
+    if (controlMode === "analog") return;
 
     if (inputLocked) {
       player.moveInputX = 0;

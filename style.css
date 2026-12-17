@@ -1203,3 +1203,73 @@ input[type="range"] {
   padding: 6px 12px;
   z-index: 20;
 }
+
+/* New control presets */
+body[data-control-mode="keybind"] .mobile-controls-layer { display: none !important; }
+body[data-control-mode="analog"] .pc-skill-dock { display: none !important; }
+body[data-control-mode="analog"] .mobile-controls-layer { display: block; }
+body[data-control-mode="keybind"] .pc-skill-dock { display: flex; }
+
+/* Match countdown overlay */
+#matchCountdown {
+  position: fixed;
+  inset: 0;
+  z-index: 10000;
+  display: none;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  background: radial-gradient(circle, rgba(30,41,59,.88), rgba(2,6,23,.96));
+  backdrop-filter: blur(12px);
+  text-align: center;
+  pointer-events: all;
+}
+#matchCountdown .countdown-label {
+  color: #fdba74;
+  font-size: clamp(14px, 2vw, 22px);
+  font-weight: 900;
+  letter-spacing: .28em;
+}
+#countdownNumber {
+  color: #fff;
+  font-size: clamp(88px, 22vw, 190px);
+  line-height: 1;
+  font-weight: 1000;
+  text-shadow: 0 0 35px rgba(255,123,0,.75);
+  animation: countdownPop .55s cubic-bezier(.2,.8,.2,1);
+}
+#matchCountdown .countdown-subtitle {
+  color: #cbd5e1;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: .18em;
+}
+@keyframes countdownPop {
+  from { opacity: .2; transform: scale(1.45); }
+  to { opacity: 1; transform: scale(1); }
+}
+
+/* Cleaner battle setup spacing and responsive layout */
+.match-setup-panel {
+  gap: 14px;
+  border-color: rgba(255, 158, 44, .28);
+  background: linear-gradient(155deg, rgba(25,35,54,.9), rgba(10,16,29,.82));
+}
+.match-setup-panel .setup-row select,
+.match-setup-panel .setup-row button,
+#controlModeSelect {
+  min-height: 36px;
+  width: 100%;
+}
+.match-setup-panel .setup-header-badge {
+  padding: 4px 0 11px;
+  font-size: 14px;
+  letter-spacing: .06em;
+}
+.match-setup-panel > div:last-child { margin-top: auto !important; }
+#controlModeSelect { max-width: 230px; }
+@media (max-width: 960px) {
+  #controlModeSelect { max-width: 100%; }
+  body[data-control-mode="keybind"] .pc-skill-dock { display: none !important; }
+}

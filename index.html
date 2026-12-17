@@ -266,7 +266,17 @@
 
           <div class="glass-card" style="display:flex; flex-direction:column; justify-content:space-between;">
             <div>
-              <h3>🔊 Audio, Tampilan & Performa 120 FPS</h3>
+              <h3>⌨️ Pilihan Sistem Kontrol</h3>
+              <div class="toggle-setting-row">
+                <span>Gunakan skema kontrol</span>
+                <select id="controlModeSelect" aria-label="Pilih skema kontrol">
+                  <option value="analog">Analog / Touch</option>
+                  <option value="keybind">Keyboard / Keybind</option>
+                  <option value="hybrid">Hybrid (Analog + Keyboard)</option>
+                </select>
+              </div>
+              <p style="font-size:11px;color:#94a3b8;line-height:1.5;margin:6px 0 14px;">Analog sesuai untuk layar sentuh. Keybind untuk keyboard. Hybrid mengaktifkan keduanya.</p>
+              <h3>🔊 Audio, Tampilan & Performa</h3>
               <div class="toggle-setting-row">
                 <span>Mode Kontrol Analog Mobile</span>
                 <button class="glass-btn secondary sm" onclick="toggleMobileAimMode()">
@@ -422,6 +432,9 @@
 
     </main>
   </div>
+
+  <!-- MATCH COUNTDOWN -->
+  <div id="matchCountdown" aria-live="assertive" aria-label="Match dimulai" style="display:none;"><div class="countdown-label">GET READY</div><div id="countdownNumber">3</div><div class="countdown-subtitle">PERTARUNGAN SEGERA DIMULAI</div></div>
 
   <!-- FIGHT ARENA SCREEN -->
   <div id="fightScreen">

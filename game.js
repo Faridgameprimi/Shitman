@@ -141,6 +141,10 @@
     if (chkSfx) chkSfx.checked = Boolean(s.soundEnabled);
     if (chkBgm) chkBgm.checked = Boolean(s.musicEnabled);
     if (chkFps) chkFps.checked = Boolean(s.showFpsCounter);
+    const controlMode = document.getElementById("controlModeSelect");
+    const battleControlMode = document.getElementById("battleControlMode");
+    if (controlMode) controlMode.value = s.controlMode || "hybrid";
+    if (battleControlMode) battleControlMode.value = s.controlMode || "hybrid";
 
     const fpsBadge = document.getElementById("fpsCounterBadge");
     if (fpsBadge) {
@@ -207,8 +211,34 @@
     StickmanShop.renderShopUI();
   };
 
-  // Start Match (Versus Bot or Training)
+  // Start Match with a short 3-2-1 countdown.
+  let matchStarting = false;
   window.startMatch = (mode) => {
+    if (matchStarting) return;
+    matchStarting = true;
+    const overlay = document.getElementById("matchCountdown");
+    const number = document.getElementById("countdownNumber");
+    let count = 3;
+    overlay.style.display = "flex";
+    number.textContent = count;
+    const tick = () => {
+      count--;
+      if (count > 0) {
+        number.textContent = count;
+        setTimeout(tick, 700);
+      } else {
+        number.textContent = "FIGHT!";
+        setTimeout(() => {
+          overlay.style.display = "none";
+          launchMatch(mode);
+          matchStarting = false;
+        }, 450);
+      }
+    };
+    setTimeout(tick, 700);
+  };
+
+  function launchMatch(mode) {
     const settings = GameData.getSettings();
     const user = GameData.getCurrentUser();
     const cosmetic = user ? user.equippedCosmetic : "none";
@@ -555,17 +585,17 @@
   }
 
   function gameLoop(timestamp) {
-    const rawDt = Math.min(0.05, (timestamp - lastTimestamp) / 1000 || FIXED_DT);
+    const elapsed = lastTimestamp ? (timestamp - lastTimestamp) / 1000 : FIXED_DT;
+    // Ignore long background-tab stalls; prevents a catch-up spiral after lag or tab switching.
+    const rawDt = Math.min(1 / 30, Math.max(0, elapsed || FIXED_DT));
     lastTimestamp = timestamp;
 
     // Measure live FPS telemetry
     fpsFrameCount++;
     if (timestamp - fpsLastCheck >= 500) {
       measuredFps = Math.min(120, Math.round((fpsFrameCount * 1000) / (timestamp - fpsLastCheck)));
-      // Show 120 FPS engine rate when running smoothly
-      const displayFps = measuredFps >= 58 ? Math.max(measuredFps, 120) : measuredFps;
       const badge = document.getElementById("fpsCounterBadge");
-      if (badge) badge.textContent = displayFps + " FPS";
+      if (badge) badge.textContent = measuredFps + " FPS";
       fpsFrameCount = 0;
       fpsLastCheck = timestamp;
     }
@@ -577,13 +607,14 @@
       const timeScale = Number(settings.gameSpeed) || 1.0;
 
       if (!isPausedForSettings) {
-        PCKeybinds.update(player, canvas);
-        MobileAnalog.update(player, enemy);
+        const controlMode = settings.controlMode || "hybrid";
+        if (controlMode !== "analog") PCKeybinds.update(player, canvas);
+        if (controlMode !== "keybind") MobileAnalog.update(player, enemy);
 
-        // Fixed-timestep 120 Hz physics accumulator for ultra-smooth 120 FPS motion
-        accumulator += rawDt * timeScale;
+        // Fixed timestep; cap work per rendered frame and discard excess backlog.
+        accumulator = Math.min(accumulator + rawDt * timeScale, FIXED_DT * 4);
         let subSteps = 0;
-        while (accumulator >= FIXED_DT && subSteps < 5) {
+        while (accumulator >= FIXED_DT && subSteps < 4) {
           FightBot.update(FIXED_DT, enemy, player, projectiles, particles, gameMode === "training", settings.botDifficulty);
           player.update(FIXED_DT, enemy, particles);
           enemy.update(FIXED_DT, player, particles);
@@ -593,6 +624,7 @@
           accumulator -= FIXED_DT;
           subSteps++;
         }
+        if (subSteps === 4 && accumulator >= FIXED_DT) accumulator = 0;
       }
 
       const alpha = Math.min(1, accumulator / FIXED_DT);
@@ -695,6 +727,13 @@
     });
     document.getElementById("stageSelect").addEventListener("change", (e) => {
       GameData.saveSettings({ selectedStage: e.target.value });
+    });
+    ["controlModeSelect", "battleControlMode"].forEach((id) => {
+      const el = document.getElementById(id);
+      if (el) el.addEventListener("change", (e) => {
+        const updated = GameData.saveSettings({ controlMode: e.target.value });
+        syncSettingsUIControls(updated);
+      });
     });
 
     StickmanShop.openCharacterInfo("tsc");
