@@ -318,3 +318,12 @@ const CHARACTERS = {
 };
 
 const CHARACTER_LIST = Object.values(CHARACTERS);
+if (typeof StickmanIcons !== "undefined") {
+  CHARACTER_LIST.forEach((ch) => {
+    ch.icon = StickmanIcons.getCharacterDataUri(ch);
+    ch.basicSkill.icon = StickmanIcons.getSkillDataUri(ch.basicSkill.type, ch.basicSkill.color);
+    ch.skills.forEach((sk) => {
+      sk.icon = StickmanIcons.getSkillDataUri(sk.type, sk.color);
+    });
+  });
+}

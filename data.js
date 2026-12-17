@@ -1,11 +1,11 @@
-// data.js - Player Accounts, Economy, Unlocks, Cosmetics, Custom Controls & Settings Persistence
+// data.js - Player Accounts, Economy, Unlocks, Cosmetics, Controls, Graphics & Multiplayer Settings
 const GameData = (() => {
   const STORAGE_KEY = "ab_stickman_fight_accounts_v1";
   const SESSION_KEY = "ab_stickman_fight_session_v1";
   const SETTINGS_KEY = "ab_stickman_fight_settings_v1";
 
   const DEFAULT_SETTINGS = {
-    mobileDualAnalog: false, // false = Mode 1 (Auto-Aim + 1 Analog), true = Mode 2 (2 Analogs: Move + Head/Skill Aim)
+    mobileDualAnalog: false,
     soundEnabled: true,
     musicEnabled: true,
     selectedStage: "desktop_arena",
@@ -17,6 +17,11 @@ const GameData = (() => {
     skillSize: 100,
     controlOpacity: 92,
     showFpsCounter: true,
+    // Performance & Match Timer Settings
+    graphicsQuality: "balanced", // 'performance' | 'balanced' | 'high'
+    roundDuration: 99,           // 60 | 99 | 120 | 0 (unlimited)
+    // Optional custom internet JSON DB URL (e.g., Firebase Realtime DB)
+    customRelayUrl: "",
     // Developer Physics & Debug Settings
     gravityScale: 1.0,
     gameSpeed: 1.0,
@@ -35,29 +40,41 @@ const GameData = (() => {
   }
 
   function saveAccounts(accounts) {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(accounts));
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(accounts));
+    } catch (e) {}
   }
 
+  let cachedSettings = null;
+
   function getSettings() {
+    if (cachedSettings) return cachedSettings;
     try {
       const raw = localStorage.getItem(SETTINGS_KEY);
-      return raw ? { ...DEFAULT_SETTINGS, ...JSON.parse(raw) } : { ...DEFAULT_SETTINGS };
+      cachedSettings = raw ? { ...DEFAULT_SETTINGS, ...JSON.parse(raw) } : { ...DEFAULT_SETTINGS };
     } catch (e) {
-      return { ...DEFAULT_SETTINGS };
+      cachedSettings = { ...DEFAULT_SETTINGS };
     }
+    return cachedSettings;
   }
 
   function saveSettings(partial) {
     const current = getSettings();
     const updated = { ...current, ...partial };
-    localStorage.setItem(SETTINGS_KEY, JSON.stringify(updated));
+    cachedSettings = updated;
+    try {
+      localStorage.setItem(SETTINGS_KEY, JSON.stringify(updated));
+    } catch (e) {}
     applyControlVisualSettings(updated);
     return updated;
   }
 
   function resetSettings() {
     const fresh = { ...DEFAULT_SETTINGS };
-    localStorage.setItem(SETTINGS_KEY, JSON.stringify(fresh));
+    cachedSettings = fresh;
+    try {
+      localStorage.setItem(SETTINGS_KEY, JSON.stringify(fresh));
+    } catch (e) {}
     applyControlVisualSettings(fresh);
     return fresh;
   }
@@ -72,10 +89,15 @@ const GameData = (() => {
     root.style.setProperty("--control-scale", ctrlScale.toFixed(3));
     root.style.setProperty("--skill-scale", skScale.toFixed(3));
     root.style.setProperty("--control-opacity", opacity.toFixed(2));
+    document.body.setAttribute("data-gfx", s.graphicsQuality || "balanced");
   }
 
   function getCurrentUsername() {
-    return localStorage.getItem(SESSION_KEY) || null;
+    try {
+      return localStorage.getItem(SESSION_KEY) || null;
+    } catch (e) {
+      return null;
+    }
   }
 
   function getCurrentUser() {
@@ -85,7 +107,6 @@ const GameData = (() => {
     return accounts[username.toLowerCase()] || null;
   }
 
-  // Register new account - prevents duplicate usernames
   function register(username, password) {
     const cleanUser = (username || "").trim();
     const cleanPass = (password || "").trim();
@@ -103,7 +124,7 @@ const GameData = (() => {
     const accounts = getAccounts();
     const key = cleanUser.toLowerCase();
     if (accounts[key]) {
-      return { ok: false, message: "Akun dengan username ini sudah terdaftar! Tidak bisa didaftar lagi." };
+      return { ok: false, message: "Akun dengan username ini sudah terdaftar!" };
     }
 
     const newUser = {
@@ -134,7 +155,7 @@ const GameData = (() => {
     const user = accounts[key];
 
     if (!user) {
-      return { ok: false, message: "Akun tidak ditemukan! Silakan register terlebih dahulu." };
+      return { ok: false, message: "Akun tidak ditemukan! Silakan register dulu." };
     }
     if (user.password !== cleanPass) {
       return { ok: false, message: "Password salah! Coba lagi." };
@@ -145,7 +166,9 @@ const GameData = (() => {
   }
 
   function logout() {
-    localStorage.removeItem(SESSION_KEY);
+    try {
+      localStorage.removeItem(SESSION_KEY);
+    } catch (e) {}
   }
 
   function updateCurrentUser(mutatorFn) {
@@ -169,7 +192,7 @@ const GameData = (() => {
       while (user.xp >= needed) {
         user.xp -= needed;
         user.level += 1;
-        user.money += 150; // Level up bonus
+        user.money += 150;
         needed = user.level * 150;
       }
     });
@@ -214,7 +237,6 @@ const GameData = (() => {
     return { ok: true, user: updated, message: "Cosmetic dibeli & dipasang!" };
   }
 
-  // Developer Panel Account Controls
   function adminGetAllAccounts() {
     return Object.values(getAccounts());
   }
